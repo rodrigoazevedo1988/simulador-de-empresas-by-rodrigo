@@ -29,7 +29,7 @@ import type { Speed } from "@/engine/time";
 import { realCompanyById } from "@/config/realCompanies";
 
 export const SAVE_APP_ID = "simulador-de-empresas";
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export type LogEntry = {
   id: number;
@@ -178,6 +178,8 @@ export type GameData = {
   branchId: number;
   phase: PhaseId;
   cumulativeRevenue: number;
+  /** Total acumulado de unidades vendidas na partida. */
+  cumulativeUnits: number;
   /** Meses consecutivos fechando com lucro. */
   profitableMonths: number;
   monthly: MonthRecord[];
@@ -189,6 +191,8 @@ export type GameData = {
   timeline: TimelineEntry[];
   timelineId: number;
   achievements: string[];
+  /** Dia do jogo em que cada conquista foi desbloqueada. */
+  achievementDays: Record<string, number>;
   stats: CompanyStats;
   board: BoardState;
   valuationHistory: ValuationPoint[];
@@ -623,6 +627,7 @@ const gameDataObject = z.object({
   branchId: z.number(),
   phase: phaseSchema,
   cumulativeRevenue: z.number(),
+  cumulativeUnits: z.number(),
   profitableMonths: z.number(),
   monthly: z.array(monthRecordSchema),
   quarterRevenue: z.number(),
@@ -633,6 +638,7 @@ const gameDataObject = z.object({
   timeline: z.array(timelineSchema),
   timelineId: z.number(),
   achievements: z.array(z.string()),
+  achievementDays: z.record(z.string(), z.number()),
   stats: statsSchema,
   board: boardSchema,
   valuationHistory: z.array(valuationSchema),
@@ -830,11 +836,28 @@ function version6Defaults(state: Record<string, unknown>): Record<string, unknow
   };
 }
 
+/** Campos que entraram na versão 7: unidades vendidas acumuladas e registro de dia por conquista. */
+function version7Defaults(state: Record<string, unknown>): Record<string, unknown> {
+  const history = Array.isArray(state["history"])
+    ? (state["history"] as Array<{ sales?: number }>)
+    : [];
+  const cumulativeUnits =
+    typeof state["cumulativeUnits"] === "number"
+      ? state["cumulativeUnits"]
+      : history.reduce((total, item) => total + (item.sales ?? 0), 0);
+  const achievementDays =
+    state["achievementDays"] && typeof state["achievementDays"] === "object"
+      ? state["achievementDays"]
+      : {};
+  return { cumulativeUnits, achievementDays };
+}
+
 /**
  * Migra saves de versões anteriores para o formato atual. A versão 1 não tinha equipe,
  * macroeconomia nem eventos; a versão 2 não tinha bots, filiais, fases nem ciclos; a versão 3
  * não tinha insolvência nem metas; a versão 4 não tinha fichas individuais por setor; a versão 5
- * não tinha traços individuais, seed compartilhável nem ações de mercado/M&A.
+ * não tinha traços individuais, seed compartilhável nem ações de mercado/M&A; a versão 6 não tinha
+ * unidades acumuladas nem metadados de dia por conquista.
  */
 export function migrateSave(raw: unknown): unknown {
   if (!raw || typeof raw !== "object") return raw;
@@ -884,5 +907,6 @@ export function migrateSave(raw: unknown): unknown {
   if (save.version < 4) state = { ...state, ...version4Defaults(state) };
   if (save.version < 5) state = { ...state, ...version5Defaults(state) };
   if (save.version < 6) state = { ...state, ...version6Defaults(state) };
+  if (save.version < 7) state = { ...state, ...version7Defaults(state) };
   return { ...save, version: SAVE_VERSION, state };
 }

@@ -13,6 +13,8 @@ import {
   type GameEvent,
   type MailDraft,
 } from "@/config/events";
+import { isEconomicEventId, pickEconomicEvent } from "@/config/economicEvents";
+import type { LiveMarketImpact } from "./liveMarket";
 import { compactMoney } from "@/config/realCompanies";
 import { areaById, WAGE_MAX, WAGE_MIN } from "@/config/team";
 import type { EventInstance, GameData, LogEntry, MailMessage } from "@/store/save";
@@ -349,8 +351,8 @@ function eligible(state: GameData, event: GameEvent, ctx: EventContext): boolean
   return last === null || state.day - last >= (event.cooldownDays ?? 20);
 }
 
-/** Decide quais eventos chegam hoje: sazonais, por condição e, na vez, um aleatório. */
-export function planDailyEvents(state: GameData): GameData {
+/** Decide quais eventos chegam hoje: sazonais, por condição e, na vez, um aleatório (autoral ou dos 2.450 econômicos). */
+export function planDailyEvents(state: GameData, liveImpact?: LiveMarketImpact | null): GameData {
   if (!state.company) return state;
   const ctx = buildContext(state);
   const rules = rulesFor(state.company.difficulty);
@@ -382,7 +384,28 @@ export function planDailyEvents(state: GameData): GameData {
         eligible(state, event, ctx) &&
         (event.category !== "macro" || ctx.company.macro),
     );
-    if (pool.length > 0) {
+    const modeRoll = rngNext(rng);
+    rng = modeRoll.state;
+    const useEconomicEngine = ctx.day >= 5 && (pool.length === 0 || modeRoll.value < 0.45);
+
+    if (useEconomicEngine) {
+      const recentIds = new Set<string>([
+        ...state.eventHistory.slice(-40).map((record) => record.eventId),
+        ...state.events.map((event) => event.eventId),
+      ]);
+      const picked = pickEconomicEvent({
+        rng,
+        sector: ctx.company.sector,
+        recentIds,
+        preferredDomains: ctx.company.macro ? liveImpact?.dominantDomains : undefined,
+        macroEnabled: ctx.company.macro,
+      });
+      rng = picked.rng;
+      spawned.push(picked.event.id);
+      const gap = rngInt(rng, rules.eventGap[0], rules.eventGap[1]);
+      rng = gap.state;
+      eventGap = gap.value;
+    } else if (pool.length > 0) {
       const total = pool.reduce((sum, event) => sum + (event.weight ?? 1), 0);
       const roll = rngNext(rng);
       rng = roll.state;
@@ -417,7 +440,10 @@ export function planDailyEvents(state: GameData): GameData {
 }
 
 /** Entrega os eventos agendados cujo horário já chegou. */
-export function deliverDue(state: GameData): { state: GameData; delivered: EventInstance[] } {
+export function deliverDue(
+  state: GameData,
+  liveImpact?: LiveMarketImpact | null,
+): { state: GameData; delivered: EventInstance[] } {
   const due = state.events.filter(
     (event) => event.status === "agendado" && event.minute <= state.minute,
   );
@@ -450,6 +476,9 @@ export function deliverDue(state: GameData): { state: GameData; delivered: Event
       } else {
         body = `${event.body} (Pessoa envolvida: ${target.name}, ${areaById(target.area).name}.)`;
       }
+    }
+    if (isEconomicEventId(event.id) && liveImpact?.editorialNote && next.company?.macro) {
+      body = `${body} ${liveImpact.editorialNote}`;
     }
     next = pushMail(
       next,
@@ -553,8 +582,8 @@ export function applyScheduled(state: GameData): GameData {
 }
 
 /** Início do expediente: consequências do dia, prazos e novos eventos. */
-export function startDay(state: GameData): GameData {
+export function startDay(state: GameData, liveImpact?: LiveMarketImpact | null): GameData {
   if (!state.company) return state;
-  const next = planDailyEvents(applyScheduled(expireEvents(state)));
+  const next = planDailyEvents(applyScheduled(expireEvents(state)), liveImpact);
   return { ...next, events: trimEvents(next.events) };
 }

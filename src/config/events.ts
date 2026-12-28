@@ -3,6 +3,7 @@
 // Valores de caixa são dados em meses de receita para valerem em qualquer escala de empresa.
 
 import type { AreaId } from "./team";
+import { ECONOMIC_EVENT_COUNT, economicEventById } from "./economicEvents";
 
 export type EventCategory =
   "cliente" | "proposta" | "equipe" | "noticia" | "crise" | "governo" | "macro";
@@ -2554,5 +2555,7 @@ export const eventCatalog: GameEvent[] = [
   },
 ];
 
+export const TOTAL_EVENT_CATALOG_COUNT = eventCatalog.length + ECONOMIC_EVENT_COUNT;
+
 export const eventById = (id: string): GameEvent | undefined =>
-  eventCatalog.find((event) => event.id === id);
+  eventCatalog.find((event) => event.id === id) ?? economicEventById(id);

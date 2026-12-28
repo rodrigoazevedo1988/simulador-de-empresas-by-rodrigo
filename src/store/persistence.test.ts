@@ -218,7 +218,7 @@ describe("Persistência local", () => {
     const result = parseSave(JSON.stringify(v4Save));
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.save.version).toBe(6);
+    expect(result.save.version).toBe(SAVE_VERSION);
     expect(result.save.state.cash).toBe(current.state.cash);
     expect(result.save.state.day).toBe(current.state.day);
     expect(result.save.state.team.headcount).toEqual(current.state.team.headcount);
@@ -251,7 +251,7 @@ describe("Persistência local", () => {
     const result = parseSave(JSON.stringify(v5Save));
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.save.version).toBe(6);
+    expect(result.save.version).toBe(SAVE_VERSION);
     expect(result.save.state.seed).toBeGreaterThanOrEqual(1000);
     expect(result.save.state.seed).toBeLessThanOrEqual(99999);
     expect(result.save.state.marketTactics).toEqual({

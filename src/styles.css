@@ -924,15 +924,238 @@ html{scroll-behavior:smooth}
   color:#f29b9b;
 }
 
+/* Galeria de Conquistas estilo Steam */
+.history-layout-steam{
+  grid-template-columns:minmax(0,1.45fr) minmax(0,.9fr);
+}
+.steam-subcopy{
+  margin:3px 0 0;font-size:11.5px;color:var(--muted-foreground);
+  font-variant-numeric:tabular-nums;
+}
+.steam-completion-counter{
+  font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;
+  color:var(--primary);font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+.steam-summary-bar{
+  display:flex;flex-direction:column;gap:10px;
+  padding:11px 12px;margin-bottom:12px;border-radius:6px;
+  border:1px solid var(--border);
+  background:color-mix(in oklch,var(--background) 62%,transparent);
+}
+.steam-master-progress{height:6px}
+.steam-rarity-strip{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;
+}
+.steam-rarity-stat{
+  display:flex;align-items:center;gap:6px;
+  font-family:'IBM Plex Mono',monospace;font-size:10.5px;
+  color:var(--muted-foreground);font-variant-numeric:tabular-nums;
+}
+.steam-rarity-stat strong{color:var(--foreground);font-weight:600;margin-left:auto}
+.steam-rarity-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.steam-rarity-stat.rarity-comum .steam-rarity-dot{background:#d69f73}
+.steam-rarity-stat.rarity-rara .steam-rarity-dot{background:#c8d6e8}
+.steam-rarity-stat.rarity-epica .steam-rarity-dot{background:#e7c473}
+.steam-rarity-stat.rarity-lendaria .steam-rarity-dot{background:#93c5fd}
+
+.steam-filter-row{
+  display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:12px;
+}
+.steam-filter-btn{
+  padding:5px 10px;border-radius:4px;border:1px solid var(--border);
+  background:color-mix(in oklch,var(--background) 65%,transparent);
+  color:var(--muted-foreground);font-family:'IBM Plex Mono',monospace;
+  font-size:10.5px;letter-spacing:.04em;cursor:pointer;
+  transition:border-color .15s ease,color .15s ease,background .15s ease;
+}
+.steam-filter-btn:hover{color:var(--foreground);border-color:color-mix(in oklch,var(--primary) 45%,var(--border))}
+.steam-filter-btn.active{
+  color:var(--primary);border-color:color-mix(in oklch,var(--primary) 62%,var(--border));
+  background:color-mix(in oklch,var(--primary) 12%,var(--background));
+}
+
+.steam-emblem-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;
+  max-height:470px;overflow-y:auto;padding-right:2px;
+}
+.steam-card{
+  display:grid;grid-template-columns:54px minmax(0,1fr);gap:11px;align-items:center;
+  padding:11px 12px;border-radius:6px;
+  border:1px solid var(--border);
+  background:color-mix(in oklch,var(--background) 55%,transparent);
+  transition:border-color .15s ease,background .15s ease;
+}
+.steam-card.locked{opacity:.76}
+.steam-card.unlocked{
+  background:color-mix(in oklch,var(--card) 86%,transparent);
+}
+.steam-card.unlocked.rarity-comum{border-color:color-mix(in oklch,#d69f73 45%,var(--border))}
+.steam-card.unlocked.rarity-rara{border-color:color-mix(in oklch,#b6cce8 48%,var(--border))}
+.steam-card.unlocked.rarity-epica{border-color:color-mix(in oklch,var(--primary) 62%,var(--border))}
+.steam-card.unlocked.rarity-lendaria{border-color:color-mix(in oklch,#93c5fd 65%,var(--border))}
+.steam-card-emblem{display:flex;align-items:center;justify-content:center}
+.steam-card-content{min-width:0;display:flex;flex-direction:column;gap:4px}
+.steam-card-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.steam-card-head strong{
+  font-size:12.5px;font-weight:600;color:var(--foreground);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.steam-rarity-tag{
+  font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.08em;
+  font-weight:600;flex-shrink:0;
+}
+.steam-rarity-tag.rarity-comum{color:#d69f73}
+.steam-rarity-tag.rarity-rara{color:#c8d6e8}
+.steam-rarity-tag.rarity-epica{color:var(--primary)}
+.steam-rarity-tag.rarity-lendaria{color:#93c5fd}
+.steam-card-desc{
+  margin:0;font-size:11px;line-height:1.4;color:var(--muted-foreground);
+}
+.steam-card-meta{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  font-family:'IBM Plex Mono',monospace;font-size:9.5px;color:var(--muted-foreground);
+  font-variant-numeric:tabular-nums;margin-top:2px;
+}
+.steam-card-meta span:last-child{
+  display:inline-flex;align-items:center;gap:4px;color:var(--foreground);
+}
+.steam-card.locked .steam-card-meta span:last-child{color:var(--muted-foreground)}
+.steam-card-progress{height:4px;margin-top:2px}
+.steam-card.unlocked.rarity-comum .steam-card-progress>span{background:#d69f73}
+.steam-card.unlocked.rarity-rara .steam-card-progress>span{background:#c8d6e8}
+.steam-card.unlocked.rarity-epica .steam-card-progress>span{background:var(--primary)}
+.steam-card.unlocked.rarity-lendaria .steam-card-progress>span{background:#93c5fd}
+
+/* Pop-up animado estilo Steam no canto inferior direito */
+.steam-toast-dock{
+  position:fixed;right:20px;bottom:104px;z-index:45;
+  pointer-events:none;width:min(340px,calc(100vw - 32px));
+}
+.steam-toast{
+  pointer-events:auto;position:relative;display:flex;align-items:stretch;
+  border-radius:7px;overflow:hidden;
+  background:color-mix(in oklch,var(--card) 96%,transparent);
+  border:1px solid color-mix(in oklch,var(--primary) 55%,var(--border));
+  box-shadow:0 18px 42px rgba(0,0,0,.62);backdrop-filter:blur(12px);
+}
+.steam-toast.rarity-comum{border-color:color-mix(in oklch,#d69f73 55%,var(--border))}
+.steam-toast.rarity-rara{border-color:color-mix(in oklch,#b6cce8 55%,var(--border))}
+.steam-toast.rarity-epica{border-color:color-mix(in oklch,var(--primary) 68%,var(--border))}
+.steam-toast.rarity-lendaria{border-color:color-mix(in oklch,#93c5fd 72%,var(--border))}
+.steam-toast-body{
+  flex:1;min-width:0;display:grid;grid-template-columns:52px minmax(0,1fr);
+  align-items:center;gap:12px;padding:12px 34px 12px 13px;
+  background:transparent;border:0;text-align:left;color:var(--foreground);cursor:pointer;
+}
+.steam-toast-emblem{display:flex;align-items:center;justify-content:center}
+.steam-toast-copy{min-width:0;display:flex;flex-direction:column;gap:2px}
+.steam-toast-eyebrow{
+  font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.1em;
+  color:var(--primary);font-weight:600;
+}
+.steam-toast.rarity-comum .steam-toast-eyebrow{color:#d69f73}
+.steam-toast.rarity-rara .steam-toast-eyebrow{color:#c8d6e8}
+.steam-toast.rarity-lendaria .steam-toast-eyebrow{color:#93c5fd}
+.steam-toast-copy strong{
+  font-family:'Fraunces',Georgia,serif;font-size:15px;font-weight:600;
+  color:var(--foreground);line-height:1.25;
+}
+.steam-toast-copy small{
+  font-size:11px;line-height:1.35;color:var(--muted-foreground);
+}
+.steam-toast-close{
+  position:absolute;top:8px;right:8px;width:22px;height:22px;border-radius:4px;
+  border:0;background:transparent;color:var(--muted-foreground);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+}
+.steam-toast-close:hover{color:var(--foreground);background:rgba(255,255,255,.06)}
+
+/* Painel Pulso do Mundo Real na janela Mercado */
+.live-market-panel{
+  margin-bottom:14px;
+  border-color:color-mix(in oklch,var(--primary) 34%,var(--border));
+}
+.live-market-head{align-items:flex-start!important;flex-wrap:wrap;gap:10px}
+.live-market-head h3{display:inline-flex;align-items:center;gap:7px}
+.live-market-sub{
+  margin:3px 0 0;font-size:11.5px;color:var(--muted-foreground);
+}
+.live-market-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.live-market-status{
+  font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.08em;font-weight:600;
+}
+.live-market-status.status-online{color:#86c9a5}
+.live-market-status.status-partial{color:var(--primary)}
+.live-market-status.status-offline{color:var(--muted-foreground)}
+.live-refresh-btn{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:4px 9px!important;height:auto!important;font-size:10.5px!important;
+}
+.live-refresh-btn .spin{animation:spin-slow 1s linear infinite}
+@keyframes spin-slow{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+
+.live-ticker-grid{
+  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:10px;
+}
+.live-ticker-cell{
+  display:flex;flex-direction:column;gap:3px;padding:9px 10px;border-radius:5px;
+  border:1px solid var(--border);
+  background:color-mix(in oklch,var(--background) 62%,transparent);
+}
+.live-ticker-cell small{
+  font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.08em;
+  color:var(--muted-foreground);
+}
+.live-ticker-cell strong{
+  font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;
+  color:var(--foreground);font-variant-numeric:tabular-nums;
+}
+.live-delta{
+  display:inline-flex;align-items:center;gap:2px;
+  font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted-foreground);
+  font-variant-numeric:tabular-nums;
+}
+.live-delta.positive{color:#86c9a5}
+.live-delta.negative{color:#e68a8a}
+
+.live-impact-strip{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px;
+  padding-top:10px;border-top:1px solid color-mix(in oklch,var(--border) 75%,transparent);
+}
+.live-impact-item{
+  display:flex;flex-direction:column;gap:2px;padding:7px 9px;border-radius:5px;
+  background:color-mix(in oklch,var(--background) 42%,transparent);
+}
+.live-impact-item small{
+  font-size:10.5px;color:var(--muted-foreground);
+}
+.live-impact-item strong{
+  font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;
+  color:var(--foreground);font-variant-numeric:tabular-nums;
+}
+.live-impact-item.tone-positive strong{color:#86c9a5}
+.live-impact-item.tone-negative strong{color:#eab372}
+
+@media(max-width:1024px){
+  .live-ticker-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .history-layout-steam{grid-template-columns:1fr}
+}
+
 @media(max-width:740px){
   .game-mode-switch{flex-wrap:wrap}
   .office-moments{top:12px;right:12px;width:min(244px,calc(100% - 24px))}
   .person-trait-notes{grid-template-columns:1fr}
   .share-card-strip{flex-direction:column;align-items:stretch}
   .share-card-actions{justify-content:flex-start}
+  .steam-rarity-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .live-ticker-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .live-impact-strip{grid-template-columns:1fr}
+  .steam-toast-dock{right:12px;bottom:92px}
 }
 
 @media(prefers-reduced-motion:reduce){
   .person-cloud-cue ellipse,.person-cloud-cue path,.person-coffee-cue path{animation:none}
-  .office-moment-card{transition:none}
+  .office-moment-card,.steam-filter-btn,.steam-card{transition:none}
+  .live-refresh-btn .spin{animation:none}
 }
+

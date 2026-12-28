@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { defaultCompany, type Company, funding, money } from "@/config/game";
+import { isEconomicEventId } from "@/config/economicEvents";
 import { eventById } from "@/config/events";
 import {
   BACKLASH_CHANCE,
@@ -111,6 +112,13 @@ import {
   stepInsolvency,
   type Autopsy,
 } from "@/engine/insolvency";
+import {
+  blendMacroWithLiveMarket,
+  computeLiveMarketImpact,
+  FALLBACK_LIVE_MARKET,
+  type LiveMarketImpact,
+  type LiveMarketSnapshot,
+} from "@/engine/liveMarket";
 import { defaultMacro, exchangeCostFactor } from "@/engine/macro";
 import {
   campaignDemandBoost,
@@ -175,6 +183,7 @@ type NoticeDraft = { tone: Notice["tone"]; title: string; text: string; eventId:
 type Step = {
   state: GameData;
   notices: NoticeDraft[];
+  unlockedAchievements?: string[] | undefined;
   weekReport?: WeekReport | undefined;
   boardMeeting?: BoardVerdict | undefined;
   yearReview?: YearReview | undefined;
@@ -200,6 +209,11 @@ export type GameState = GameData & {
   noticeId: number;
   moments: OfficeMoment[];
   momentId: number;
+  /** Snapshot das cotações reais (Dólar, BTC, Ibovespa, Selic, IPCA e PIB) nesta sessão. */
+  liveMarket: LiveMarketSnapshot;
+  liveMarketLoading: boolean;
+  /** Fila de conquistas recém-desbloqueadas para o pop-up estilo Steam. */
+  achievementQueue: string[];
   weekReport: WeekReport | null;
   boardMeeting: BoardVerdict | null;
   yearReview: YearReview | null;
@@ -234,6 +248,9 @@ export type GameState = GameData & {
   acquireBot: (botId: string) => void;
   resolveMoment: (momentId: number) => void;
   dismissNotice: (id: number) => void;
+  dismissAchievementToast: (id: string) => void;
+  applyLiveMarket: (snapshot: LiveMarketSnapshot) => void;
+  setLiveMarketLoading: (loading: boolean) => void;
   openBranch: (regionId: string, mode: Branch["mode"]) => void;
   upgradeBranch: (id: number) => void;
   /** Renegocia as dívidas uma vez, durante a recuperação judicial. */
@@ -278,8 +295,18 @@ function competitorsFor(state: GameData) {
     );
 }
 
-/** Multiplicadores que a equipe, as campanhas, os efeitos temporários e o câmbio aplicam à operação. */
-export function operationMultipliers(state: GameData) {
+export function liveImpactFor(
+  state: GameData & { liveMarket?: LiveMarketSnapshot | undefined },
+): LiveMarketImpact | null {
+  if (!state.company || !state.company.macro) return null;
+  if (!state.liveMarket || state.liveMarket.status === "offline") return null;
+  return computeLiveMarketImpact(state.liveMarket, state.company.sector);
+}
+
+/** Multiplicadores que a equipe, as campanhas, os efeitos temporários, o câmbio e as cotações reais aplicam à operação. */
+export function operationMultipliers(
+  state: GameData & { liveMarket?: LiveMarketSnapshot | undefined },
+) {
   const company = state.company;
   if (!company) return { demandMultiplier: 1, costMultiplier: 1, qualityBonus: 0 };
   const staff = staffingFor(
@@ -290,13 +317,16 @@ export function operationMultipliers(state: GameData) {
     state.day,
   );
   const mods = aggregateModifiers(state.modifiers, state.day);
+  const live = liveImpactFor(state);
   return {
     demandMultiplier:
       staff.reach *
       (1 + (staff.productivity - 1) * 0.5) *
       mods.demand *
-      (1 + campaignDemandBoost(state.campaigns, state.day)),
-    costMultiplier: mods.cost * exchangeCostFactor(company.sector, state.macro),
+      (1 + campaignDemandBoost(state.campaigns, state.day)) *
+      (live?.demandMultiplier ?? 1),
+    costMultiplier:
+      mods.cost * exchangeCostFactor(company.sector, state.macro) * (live?.costMultiplier ?? 1),
     qualityBonus: staff.qualityBonus,
   };
 }
@@ -468,8 +498,11 @@ function addTimeline(state: GameData, kind: TimelineKind, title: string, detail:
   return { ...state, timeline, timelineId: state.timelineId + 1 };
 }
 
-function achievementContext(state: GameData): AchievementContext {
+export function achievementContext(state: GameData): AchievementContext {
   const leaders = areaIds.filter((area) => hasPromotedLeader(state.team, area)).length;
+  const economicEventsResolved = state.eventHistory.filter((record) =>
+    isEconomicEventId(record.eventId),
+  ).length;
   return {
     day: state.day,
     cash: state.cash,
@@ -479,6 +512,7 @@ function achievementContext(state: GameData): AchievementContext {
     phase: state.phase,
     branches: state.branches.length,
     cumulativeRevenue: state.cumulativeRevenue,
+    cumulativeUnits: state.cumulativeUnits + state.today.sales,
     loans: state.loans.length,
     capacityLevel: state.product.capacityLevel,
     profitableMonths: state.profitableMonths,
@@ -496,6 +530,9 @@ function achievementContext(state: GameData): AchievementContext {
     transfers: state.stats.transfers,
     marketActions: state.marketTactics.espionageCount + state.marketTactics.counterCount,
     acquisitions: state.marketTactics.acquisitions,
+    economicEventsResolved,
+    selic: state.macro.selic,
+    exchange: state.macro.exchange,
   };
 }
 
@@ -566,13 +603,23 @@ function updateGoals(
   return next;
 }
 
-function checkAchievements(state: GameData, notices: NoticeDraft[]): GameData {
+function checkAchievements(
+  state: GameData,
+  _notices: NoticeDraft[],
+  unlockedOut?: string[],
+): GameData {
   if (!state.company) return state;
   const unlocked = newlyUnlocked(state.achievements, achievementContext(state));
   if (unlocked.length === 0) return state;
+  const achievementDays = { ...state.achievementDays };
+  for (const achievement of unlocked) {
+    achievementDays[achievement.id] = state.day;
+    unlockedOut?.push(achievement.id);
+  }
   let next: GameData = {
     ...state,
     achievements: [...state.achievements, ...unlocked.map((achievement) => achievement.id)],
+    achievementDays,
   };
   for (const achievement of unlocked) {
     next = addTimeline(
@@ -581,20 +628,25 @@ function checkAchievements(state: GameData, notices: NoticeDraft[]): GameData {
       `Conquista: ${achievement.name}`,
       achievement.description,
     );
-    notices.push({
-      tone: "positive",
-      title: `Conquista: ${achievement.name}`,
-      text: achievement.description,
-      eventId: null,
-    });
   }
   return next;
 }
 
-function simulateTo(state: GameData, target: number): GameData {
+function withUnlockedQueue(prev: GameState, next: GameData): Partial<GameState> {
+  const freshIds: string[] = [];
+  const checked = checkAchievements(next, [], freshIds);
+  if (freshIds.length === 0) return checked;
+  const queue = [...prev.achievementQueue];
+  for (const id of freshIds) {
+    if (!queue.includes(id)) queue.push(id);
+  }
+  return { ...checked, achievementQueue: queue };
+}
+
+function simulateTo(state: GameData, target: number, liveMarket?: LiveMarketSnapshot): GameData {
   const company = state.company;
   if (!company) return { ...state, minute: target };
-  const mult = operationMultipliers(state);
+  const mult = operationMultipliers({ ...state, liveMarket });
   const config = economyFor(company.sector, company.realCompanyId);
   const regions = regionsFor(state);
   const competitors = competitorsFor(state);
@@ -693,8 +745,11 @@ function simulateTo(state: GameData, target: number): GameData {
   return { ...next, minute: target };
 }
 
-function deliver(state: GameData): { state: GameData; crisis: boolean } {
-  const result = deliverDue(state);
+function deliver(
+  state: GameData,
+  liveMarket?: LiveMarketSnapshot,
+): { state: GameData; crisis: boolean } {
+  const result = deliverDue(state, liveImpactFor({ ...state, liveMarket }));
   return {
     state: result.state,
     crisis: result.delivered.some((instance) => isCrisisEvent(eventById(instance.eventId))),
@@ -886,6 +941,7 @@ function endOfDay(state: GameData, result: DayResult, notices: NoticeDraft[]): G
 function completeDay(state: GameData): Step {
   const company = state.company;
   const notices: NoticeDraft[] = [];
+  const unlockedAchievements: string[] = [];
   if (!company) return { state, notices };
   const day = state.day;
   const revenue = state.today.revenue;
@@ -893,6 +949,7 @@ function completeDay(state: GameData): Step {
   let next: GameData = {
     ...state,
     cumulativeRevenue: state.cumulativeRevenue + revenue,
+    cumulativeUnits: state.cumulativeUnits + state.today.sales,
     quarterRevenue: state.quarterRevenue + revenue,
     quarterProfit: state.quarterProfit + operating,
   };
@@ -1181,7 +1238,7 @@ function completeDay(state: GameData): Step {
       eventId: null,
     });
   }
-  next = checkAchievements(next, notices);
+  next = checkAchievements(next, notices, unlockedAchievements);
 
   const month = monthIndexOf(day);
   if ((next.cash < 0 || projectedCash(next) < 0) && next.alertMonth !== month) {
@@ -1210,6 +1267,7 @@ function completeDay(state: GameData): Step {
   return {
     state: next,
     notices,
+    unlockedAchievements,
     weekReport,
     boardMeeting,
     yearReview,
@@ -1231,25 +1289,30 @@ function yearReviewOf(
   });
 }
 
-function advanceState(state: GameData, ms: number, speed: Speed): Step {
+function advanceState(
+  state: GameData,
+  ms: number,
+  speed: Speed,
+  liveMarket?: LiveMarketSnapshot,
+): Step {
   if (!state.company || state.summary || speed === 0) return { state, notices: [] };
   let target = tick(state.minute, ms, speed);
   const arrivals = state.events
     .filter((event) => event.status === "agendado" && event.minute > state.minute)
     .map((event) => event.minute);
   if (arrivals.length > 0) target = Math.min(target, Math.min(...arrivals));
-  const delivery = deliver(simulateTo(state, target));
+  const delivery = deliver(simulateTo(state, target, liveMarket), liveMarket);
   if (target >= END) return completeDay(delivery.state);
   if (delivery.crisis && state.company.autoPause)
     return { state: { ...delivery.state, speed: 0 }, notices: [] };
   return { state: delivery.state, notices: [] };
 }
 
-function startDayState(state: GameData): Step {
+function startDayState(state: GameData, liveMarket?: LiveMarketSnapshot): Step {
   const company = state.company;
   if (!company) return { state, notices: [] };
   const day = state.day + 1;
-  const next = startDay({ ...state, day, minute: START });
+  const next = startDay({ ...state, day, minute: START }, liveImpactFor({ ...state, liveMarket }));
   return {
     state: pushLog(
       {
@@ -1405,9 +1468,14 @@ function applyStep(prev: GameState, step: Step): Partial<GameState> {
       playSound("moment");
     }
   }
+  const achievementQueue = [...prev.achievementQueue];
+  for (const id of step.unlockedAchievements ?? []) {
+    if (!achievementQueue.includes(id)) achievementQueue.push(id);
+  }
   return {
     ...step.state,
     ...noticesFor(prev, step.state, step.notices),
+    achievementQueue,
     moments,
     momentId,
     weekReport: step.weekReport ?? null,
@@ -1458,6 +1526,7 @@ export const useGame = create<GameState>((set) => ({
   branchId: 1,
   phase: "garagem",
   cumulativeRevenue: 0,
+  cumulativeUnits: 0,
   profitableMonths: 0,
   monthly: [],
   quarterRevenue: 0,
@@ -1468,6 +1537,7 @@ export const useGame = create<GameState>((set) => ({
   timeline: [],
   timelineId: 1,
   achievements: [],
+  achievementDays: {},
   stats: {
     hires: 0,
     dismissals: 0,
@@ -1490,6 +1560,9 @@ export const useGame = create<GameState>((set) => ({
   noticeId: 1,
   moments: [],
   momentId: 1,
+  liveMarket: FALLBACK_LIVE_MARKET,
+  liveMarketLoading: false,
+  achievementQueue: [],
   weekReport: null,
   boardMeeting: null,
   yearReview: null,
@@ -1516,7 +1589,7 @@ export const useGame = create<GameState>((set) => ({
           annualRevenue: real.annualRevenue,
         })
       : "garagem";
-    set({
+    set((prev) => ({
       company,
       day: 1,
       minute: START,
@@ -1547,7 +1620,7 @@ export const useGame = create<GameState>((set) => ({
       mailId: 2,
       rng: created.rng,
       team,
-      macro: defaultMacro,
+      macro: company.macro ? blendMacroWithLiveMarket(defaultMacro, prev.liveMarket) : defaultMacro,
       modifiers: [],
       modifierId: 1,
       campaigns: [],
@@ -1564,6 +1637,7 @@ export const useGame = create<GameState>((set) => ({
       branchId: 1,
       phase,
       cumulativeRevenue: 0,
+      cumulativeUnits: 0,
       profitableMonths: 0,
       monthly: [],
       quarterRevenue: 0,
@@ -1582,6 +1656,7 @@ export const useGame = create<GameState>((set) => ({
       ],
       timelineId: 2,
       achievements: [],
+      achievementDays: {},
       stats: {
         hires: 0,
         dismissals: 0,
@@ -1604,12 +1679,13 @@ export const useGame = create<GameState>((set) => ({
       noticeId: 1,
       moments: [],
       momentId: 1,
+      achievementQueue: [],
       weekReport: null,
       boardMeeting: null,
       yearReview: null,
       phaseCutscene: null,
       recoveryDialog: false,
-    });
+    }));
   },
   load: (data) =>
     set({
@@ -1617,6 +1693,7 @@ export const useGame = create<GameState>((set) => ({
       speed: 0,
       notices: [],
       moments: [],
+      achievementQueue: [],
       weekReport: null,
       boardMeeting: null,
       yearReview: null,
@@ -1626,24 +1703,28 @@ export const useGame = create<GameState>((set) => ({
   advance: (ms) =>
     set((state) => {
       if (!state.company || state.summary || state.speed === 0 || isOver(state)) return state;
-      return applyStep(state, advanceState(state, ms, state.speed));
+      return applyStep(state, advanceState(state, ms, state.speed, state.liveMarket));
     }),
   setSpeed: (speed) => set((state) => (state.summary || isOver(state) ? state : { speed })),
   finish: () =>
     set((state) => {
       if (!state.company || state.summary || isOver(state)) return state;
-      return applyStep(state, completeDay(deliver(simulateTo(state, END)).state));
+      return applyStep(
+        state,
+        completeDay(deliver(simulateTo(state, END, state.liveMarket), state.liveMarket).state),
+      );
     }),
   next: () =>
     set((state) => {
       if (!state.company || isOver(state)) return state;
-      return applyStep(state, startDayState(state));
+      return applyStep(state, startDayState(state, state.liveMarket));
     }),
   skipToEvent: () =>
     set((state) => {
       if (!state.company || isOver(state)) return state;
       let current: GameData = state;
       const notices: NoticeDraft[] = [];
+      const unlockedAchievements: string[] = [];
       let weekReport: WeekReport | undefined;
       let boardMeeting: BoardVerdict | undefined;
       let yearReview: YearReview | undefined;
@@ -1658,9 +1739,12 @@ export const useGame = create<GameState>((set) => ({
         )
           break;
         if (current.alertMonth !== state.alertMonth) break;
-        const result = current.summary ? startDayState(current) : advanceState(current, 2500, 1);
+        const result = current.summary
+          ? startDayState(current, state.liveMarket)
+          : advanceState(current, 2500, 1, state.liveMarket);
         current = result.state;
         notices.push(...result.notices);
+        if (result.unlockedAchievements) unlockedAchievements.push(...result.unlockedAchievements);
         weekReport = result.weekReport ?? weekReport;
         boardMeeting = result.boardMeeting ?? boardMeeting;
         yearReview = result.yearReview ?? yearReview;
@@ -1670,6 +1754,7 @@ export const useGame = create<GameState>((set) => ({
       return applyStep(state, {
         state: { ...current, speed: 0 },
         notices,
+        unlockedAchievements,
         weekReport,
         boardMeeting,
         yearReview,
@@ -1750,7 +1835,14 @@ export const useGame = create<GameState>((set) => ({
         return state;
       if (state.insolvency.level === "recuperacao") return state;
       if (debtFor(state.loans) + amount > creditLimit(state.company, state.phase)) return state;
-      const rate = state.macro.selic + rulesFor(state.company.difficulty).interestSpread;
+      const live = liveImpactFor(state);
+      const rate = clamp(
+        state.macro.selic +
+          rulesFor(state.company.difficulty).interestSpread +
+          (live?.selicDelta ?? 0),
+        0.04,
+        0.24,
+      );
       const loan = makeLoan(
         `loan-${state.day}-${state.loans.length + 1}`,
         amount,
@@ -1792,7 +1884,7 @@ export const useGame = create<GameState>((set) => ({
           `Crise resolvida: ${event.title}`,
           `Decisão: ${choice.label}.`,
         );
-      return checkAchievements(next, []);
+      return withUnlockedQueue(state, next);
     }),
   hire: (area) =>
     set((state) => {
@@ -1820,7 +1912,7 @@ export const useGame = create<GameState>((set) => ({
       const label = hiredName
         ? `Contratação em ${areaById(area).name}: ${hiredName} (−${money(cost)})`
         : `Contratação em ${areaById(area).name}: +${Math.round(state.team.unit)} ${state.team.unit === 1 ? "pessoa" : "pessoas"} (−${money(cost)})`;
-      return checkAchievements(pushLog(next, "info", label), []);
+      return withUnlockedQueue(state, pushLog(next, "info", label));
     }),
   dismiss: (area) =>
     set((state) => {
@@ -1849,7 +1941,7 @@ export const useGame = create<GameState>((set) => ({
       const label = removedName
         ? `Demissão em ${areaById(area).name}: ${removedName} (−${money(cost)})`
         : `Demissão em ${areaById(area).name}: −${Math.round(state.team.unit)} ${state.team.unit === 1 ? "pessoa" : "pessoas"} (−${money(cost)})`;
-      return checkAchievements(pushLog(next, "warning", label), []);
+      return withUnlockedQueue(state, pushLog(next, "warning", label));
     }),
   setWageLevel: (level) =>
     set((state) => {
@@ -1887,7 +1979,7 @@ export const useGame = create<GameState>((set) => ({
         "info",
         `Conversa com ${result.person.name}: foco em ${reasonLabel.toLowerCase()}`,
       );
-      return checkAchievements(next, []);
+      return withUnlockedQueue(state, next);
     }),
   adjustPersonSalary: (personId, deltaSteps) =>
     set((state) => {
@@ -1932,7 +2024,7 @@ export const useGame = create<GameState>((set) => ({
         `Bônus de +5% no efeito do setor e salário ajustado para ${money(salary)}/mês.`,
       );
       next = pushLog(next, "info", `${result.person.name} promovida(o) a líder de ${areaName}`);
-      return checkAchievements(next, []);
+      return withUnlockedQueue(state, next);
     }),
   transferPerson: (personId, targetArea) =>
     set((state) => {
@@ -1959,7 +2051,7 @@ export const useGame = create<GameState>((set) => ({
         "info",
         `${result.person.name} transferida(o) de ${fromName} para ${toName}`,
       );
-      return checkAchievements(next, []);
+      return withUnlockedQueue(state, next);
     }),
   dismissPerson: (personId) =>
     set((state) => {
@@ -1992,7 +2084,7 @@ export const useGame = create<GameState>((set) => ({
         "warning",
         `Desligamento de ${result.person.name} (${areaName}, −${money(result.cost)})`,
       );
-      return checkAchievements(next, []);
+      return withUnlockedQueue(state, next);
     }),
   startCampaign: (id) =>
     set((state) => {
@@ -2048,13 +2140,13 @@ export const useGame = create<GameState>((set) => ({
           scheduledId: next.scheduledId + 1,
         };
       }
-      return checkAchievements(
+      return withUnlockedQueue(
+        state,
         pushLog(
           next,
           "finance",
           `Campanha ${config.name} iniciada por ${config.days} dias (−${money(cost)})`,
         ),
-        [],
       );
     }),
   spyBot: (botId) =>
@@ -2125,7 +2217,7 @@ export const useGame = create<GameState>((set) => ({
         "info",
         `Consultoria levantou dossiê sobre ${bot.name} (−${money(cost)})`,
       );
-      return checkAchievements(next, []);
+      return withUnlockedQueue(state, next);
     }),
   counterBot: (botId) =>
     set((state) => {
@@ -2162,7 +2254,7 @@ export const useGame = create<GameState>((set) => ({
         "finance",
         `Contra-ataque lançado contra ${bot.name} por 20 dias (−${money(cost)})`,
       );
-      return checkAchievements(next, []);
+      return withUnlockedQueue(state, next);
     }),
   acquireBot: (botId) =>
     set((state) => {
@@ -2261,7 +2353,7 @@ export const useGame = create<GameState>((set) => ({
         "finance",
         `M&A concluído: ${acquired.name} adquirida por ${money(check.price)}`,
       );
-      return checkAchievements(next, []);
+      return withUnlockedQueue(state, next);
     }),
   resolveMoment: (momentId) =>
     set((state) => {
@@ -2287,6 +2379,22 @@ export const useGame = create<GameState>((set) => ({
     }),
   dismissNotice: (id) =>
     set((state) => ({ notices: state.notices.filter((notice) => notice.id !== id) })),
+  dismissAchievementToast: (id) =>
+    set((state) => ({
+      achievementQueue: state.achievementQueue.filter((item) => item !== id),
+    })),
+  applyLiveMarket: (snapshot) =>
+    set((state) => {
+      if (!state.company || !state.company.macro || snapshot.status === "offline") {
+        return { liveMarket: snapshot, liveMarketLoading: false };
+      }
+      return {
+        liveMarket: snapshot,
+        liveMarketLoading: false,
+        macro: blendMacroWithLiveMarket(state.macro, snapshot),
+      };
+    }),
+  setLiveMarketLoading: (loading) => set({ liveMarketLoading: loading }),
   openBranch: (regionId, mode) =>
     set((state) => {
       const company = state.company;
@@ -2325,9 +2433,9 @@ export const useGame = create<GameState>((set) => ({
         `Filial em ${region.name}`,
         `${mode === "compra" ? "Imóvel próprio" : "Aluguel"} em ${region.city}.`,
       );
-      return checkAchievements(
+      return withUnlockedQueue(
+        state,
         pushLog(next, "finance", `Filial aberta em ${region.name} (−${money(cost)})`),
-        [],
       );
     }),
   upgradeBranch: (id) =>

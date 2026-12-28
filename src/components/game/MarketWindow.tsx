@@ -1,7 +1,22 @@
 import { useState } from "react";
-import { BarChart3, Building2, Eye, Handshake, Swords, Target, TrendingUp } from "lucide-react";
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  BarChart3,
+  Building2,
+  Eye,
+  Globe2,
+  Handshake,
+  Minus,
+  RefreshCw,
+  Swords,
+  Target,
+  TrendingUp,
+} from "lucide-react";
 import { sectors, type Company } from "@/config/game";
 import { botProfiles } from "@/config/bots";
+import { ECONOMIC_EVENT_COUNT } from "@/config/economicEvents";
+import { TOTAL_EVENT_CATALOG_COUNT } from "@/config/events";
 import { realCompanyById } from "@/config/realCompanies";
 import { headquartersRegion } from "@/config/regions";
 import {
@@ -14,7 +29,9 @@ import {
 import { economyFor, profileAttraction, qualityFor } from "@/engine/economy";
 import { monthlyRevenue } from "@/engine/events";
 import { companyValuation } from "@/engine/finance";
+import { computeLiveMarketImpact } from "@/engine/liveMarket";
 import { staffingFor } from "@/engine/people";
+import { syncLiveMarket } from "@/lib/liveMarketClient";
 import { isOver, type GameState } from "@/store/game";
 import { Metric, WindowFrame } from "./WindowFrame";
 import { cash, percent, quantity } from "./format";
@@ -116,12 +133,22 @@ export function MarketWindow({ state, company }: { state: GameState; company: Co
           .join(" ")
       : "";
   const position = rows.findIndex((row) => row.id === "player") + 1;
+  const live = state.liveMarket;
+  const liveImpact = computeLiveMarketImpact(company.macro ? live : null, company.sector);
+  const liveConnected = live.status !== "offline";
+  const formatDelta = (pct: number) =>
+    `${pct > 0 ? "+" : pct < 0 ? "−" : ""}${Math.abs(pct).toFixed(2).replace(".", ",")}%`;
+  const deltaClass = (pct: number) => (pct > 0.05 ? "positive" : pct < -0.05 ? "negative" : "");
+  const syncedTime =
+    live.fetchedAt > 0
+      ? new Date(live.fetchedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+      : null;
 
   return (
     <WindowFrame
-      eyebrow="MERCADO · INTELIGÊNCIA & M&A"
+      eyebrow="MERCADO · INTELIGÊNCIA, M&A & MUNDO REAL"
       title="O mercado está se movendo."
-      description={`Dispute a região-sede (${hq.name}, ${company.city}) ativamente: contrate inteligência, lance contra-ataques comerciais ou proponha aquisições (M&A).`}
+      description={`Dispute a região-sede (${hq.name}, ${company.city}) ativamente e acompanhe como os indicadores reais do mundo interferem na economia da sua empresa.`}
     >
       <div className="computer-metrics four">
         <Metric
@@ -145,6 +172,116 @@ export function MarketWindow({ state, company }: { state: GameState; company: Co
           detail={`Inflação ${percent(state.macro.inflation)}`}
         />
       </div>
+
+      <section className="window-panel live-market-panel">
+        <div className="panel-heading live-market-head">
+          <div>
+            <h3>
+              <Globe2 size={15} />
+              Pulso do Mundo Real
+            </h3>
+            <p className="live-market-sub">
+              {liveConnected
+                ? `APIs públicas sincronizadas${syncedTime ? ` às ${syncedTime}` : ""} · Impacto equilibrado automático · ${TOTAL_EVENT_CATALOG_COUNT.toLocaleString("pt-BR")} eventos (${ECONOMIC_EVENT_COUNT.toLocaleString("pt-BR")} econômicos)`
+                : `Modo simulado offline · Quando houver internet, as cotações reais entram automaticamente · ${TOTAL_EVENT_CATALOG_COUNT.toLocaleString("pt-BR")} eventos disponíveis`}
+            </p>
+          </div>
+          <div className="live-market-controls">
+            <span className={`live-market-status status-${live.status}`}>
+              {live.status === "online"
+                ? "ONLINE · 3 FONTES"
+                : live.status === "partial"
+                  ? "PARCIAL · ATIVO"
+                  : "OFFLINE · SIMULADO"}
+            </span>
+            <button
+              type="button"
+              className="quiet-button live-refresh-btn"
+              disabled={state.liveMarketLoading}
+              onClick={() => void syncLiveMarket()}
+            >
+              <RefreshCw size={12} className={state.liveMarketLoading ? "spin" : ""} />
+              {state.liveMarketLoading ? "Atualizando" : "Atualizar"}
+            </button>
+          </div>
+        </div>
+
+        <div className="live-ticker-grid">
+          <div className="live-ticker-cell">
+            <small>DÓLAR (USD/BRL)</small>
+            <strong>R$ {live.usdBrl.toFixed(2).replace(".", ",")}</strong>
+            <span className={`live-delta ${deltaClass(live.usdChangePct)}`}>
+              {live.usdChangePct > 0.05 ? (
+                <ArrowUpRight size={12} />
+              ) : live.usdChangePct < -0.05 ? (
+                <ArrowDownRight size={12} />
+              ) : (
+                <Minus size={12} />
+              )}
+              {formatDelta(live.usdChangePct)}
+            </span>
+          </div>
+          <div className="live-ticker-cell">
+            <small>BITCOIN (BTC/BRL)</small>
+            <strong>{cash(live.btcBrl, compact)}</strong>
+            <span className={`live-delta ${deltaClass(live.btcChangePct)}`}>
+              {live.btcChangePct > 0.05 ? (
+                <ArrowUpRight size={12} />
+              ) : live.btcChangePct < -0.05 ? (
+                <ArrowDownRight size={12} />
+              ) : (
+                <Minus size={12} />
+              )}
+              {formatDelta(live.btcChangePct)}
+            </span>
+          </div>
+          <div className="live-ticker-cell">
+            <small>IBOVESPA (B3)</small>
+            <strong>{Math.round(live.ibovPoints).toLocaleString("pt-BR")} pts</strong>
+            <span className={`live-delta ${deltaClass(live.ibovChangePct)}`}>
+              {live.ibovChangePct > 0.05 ? (
+                <ArrowUpRight size={12} />
+              ) : live.ibovChangePct < -0.05 ? (
+                <ArrowDownRight size={12} />
+              ) : (
+                <Minus size={12} />
+              )}
+              {formatDelta(live.ibovChangePct)}
+            </span>
+          </div>
+          <div className="live-ticker-cell">
+            <small>SELIC (COPOM)</small>
+            <strong>{(live.selicAnnual * 100).toFixed(2).replace(".", ",")}% a.a.</strong>
+            <span className="live-delta">Meta BCB</span>
+          </div>
+          <div className="live-ticker-cell">
+            <small>IPCA (12 MESES)</small>
+            <strong>{(live.ipcaAnnual * 100).toFixed(2).replace(".", ",")}%</strong>
+            <span className="live-delta">Inflação oficial</span>
+          </div>
+          <div className="live-ticker-cell">
+            <small>PIB (TRIMESTRAL)</small>
+            <strong>
+              {live.pibQuarterPct >= 0 ? "+" : "−"}
+              {Math.abs(live.pibQuarterPct * 100)
+                .toFixed(1)
+                .replace(".", ",")}
+              %
+            </strong>
+            <span className="live-delta">Atividade BCB</span>
+          </div>
+        </div>
+
+        <div className="live-impact-strip">
+          {liveImpact.summaryLines.map((line) => (
+            <div key={line.label} className={`live-impact-item tone-${line.tone}`}>
+              <small>{line.label}</small>
+              <strong>{line.effect}</strong>
+            </div>
+          ))}
+        </div>
+      </section>
+
       <div className="market-grid">
         <section className="window-panel">
           <div className="panel-heading">

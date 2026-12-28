@@ -44,9 +44,11 @@ import {
 import { AutopsyDialog, RecoveryBanner, RecoveryDialog } from "@/components/game/InsolvencyDialogs";
 import { PersonCard } from "@/components/game/PersonCard";
 import { RichTooltip } from "@/components/game/RichTooltip";
+import { AchievementToast } from "@/components/game/AchievementToast";
 import { SaveLoadDialog } from "@/components/game/SaveLoadDialog";
 import { SectorPanel } from "@/components/game/SectorPanel";
 import { playSound, setSoundEnabled, soundEnabled, subscribeSound } from "@/audio/sound";
+import { syncLiveMarket } from "@/lib/liveMarketClient";
 import { alertLevel, isOver, useGame } from "@/store/game";
 import { clock, gameDate, START, END, type Speed } from "@/engine/time";
 import { money, sectors } from "@/config/game";
@@ -159,6 +161,23 @@ export function Game({ onHome }: { onHome: () => void }) {
     setSelectedArea(null);
     setSelectedPersonId(null);
   }, [phase, company?.name]);
+  useEffect(() => {
+    void syncLiveMarket();
+    const onOnline = () => {
+      void syncLiveMarket();
+    };
+    window.addEventListener("online", onOnline);
+    const interval = window.setInterval(
+      () => {
+        void syncLiveMarket();
+      },
+      12 * 60 * 1000,
+    );
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.clearInterval(interval);
+    };
+  }, []);
   useEffect(() => {
     let id = 0;
     let last = 0;
@@ -827,6 +846,7 @@ export function Game({ onHome }: { onHome: () => void }) {
         <DismissedDialog onHome={onHome} />
         <RecoveryDialog />
         <AutopsyDialog onHome={onHome} />
+        <AchievementToast onOpenGallery={() => openWindow("historia")} />
         <CommandPalette open={palette && !over} onOpenChange={setPalette} commands={commands} />
         <Dialog open={help} onOpenChange={setHelp}>
           <DialogContent>
