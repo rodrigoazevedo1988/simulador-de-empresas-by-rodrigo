@@ -71,7 +71,7 @@ export function debtLimitFor(company: Company) {
 }
 
 /** Margem líquida com que os cenários reais começam; as despesas operacionais são calibradas por ela. */
-const REAL_TARGET_MARGIN = 0.15;
+const REAL_TARGET_MARGIN = 0.12;
 
 /** Despesas operacionais: nos cenários reais, o que falta para a margem líquida começar na meta. */
 export function overheadFor(company: Company, revenue: number, fixed: number, taxRate: number) {
@@ -81,16 +81,17 @@ export function overheadFor(company: Company, revenue: number, fixed: number, ta
   return Math.max(0, gross - fixed - revenue * taxRate - revenue * REAL_TARGET_MARGIN);
 }
 
-export function closeMonth(input: { company: Company; day: number; cash: number; loans: Loan[]; totals: MonthTotals; team?: TeamState; macro?: MacroState }) {
+export function closeMonth(input: { company: Company; day: number; cash: number; loans: Loan[]; totals: MonthTotals; team?: TeamState; macro?: MacroState; branchRent?: number; taxMultiplier?: number }) {
   const { company, day, cash, loans, totals } = input;
   const rules = rulesFor(company.difficulty);
   const team = input.team ?? defaultTeam(company);
   const macro = input.macro ?? defaultMacro;
+  const taxRate = rules.taxRate * (input.taxMultiplier ?? 1);
   const payroll = payrollFor(company, team, macro.index);
-  const rent = Math.round(rentFor(company) * macro.index);
+  const rent = Math.round(rentFor(company) * macro.index + (input.branchRent ?? 0));
   const utilities = Math.round(economyFor(company.sector, company.realCompanyId).utilities * macro.index);
-  const taxes = Math.max(0, totals.revenue * rules.taxRate);
-  const overhead = Math.round(overheadFor(company, totals.revenue, payroll + rent + utilities, rules.taxRate));
+  const taxes = Math.max(0, totals.revenue * taxRate);
+  const overhead = Math.round(overheadFor(company, totals.revenue, payroll + rent + utilities, taxRate));
   const interest = loans.reduce((total, loan) => total + loan.remaining * loan.annualRate / 12, 0);
   const principal = loans.reduce((total, loan) => total + Math.min(loan.monthlyPrincipal, loan.remaining), 0);
   const grossProfit = totals.revenue - totals.variableCosts;
@@ -102,11 +103,12 @@ export function closeMonth(input: { company: Company; day: number; cash: number;
 }
 
 /** Caixa projetado para o fechamento do mês, com base nos últimos dias e nos custos fixos. */
-export function projectedMonthEnd(input: { company: Company; day: number; cash: number; loans: Loan[]; month: MonthTotals; history: Array<{ revenue: number; variableCosts: number }>; team?: TeamState; macro?: MacroState }) {
+export function projectedMonthEnd(input: { company: Company; day: number; cash: number; loans: Loan[]; month: MonthTotals; history: Array<{ revenue: number; variableCosts: number }>; team?: TeamState; macro?: MacroState; branchRent?: number; taxMultiplier?: number }) {
   const { company, day, cash, loans, month } = input;
   const rules = rulesFor(company.difficulty);
   const team = input.team ?? defaultTeam(company);
   const macro = input.macro ?? defaultMacro;
+  const taxRate = rules.taxRate * (input.taxMultiplier ?? 1);
   const recent = input.history.slice(-10);
   const count = Math.max(1, recent.length);
   const avgRevenue = recent.reduce((total, item) => total + item.revenue, 0) / count;
@@ -115,10 +117,10 @@ export function projectedMonthEnd(input: { company: Company; day: number; cash: 
   const revenue = month.revenue + avgRevenue * daysLeft;
   const variableCosts = month.variableCosts + avgCost * daysLeft;
   const payroll = payrollFor(company, team, macro.index);
-  const rent = rentFor(company) * macro.index;
+  const rent = rentFor(company) * macro.index + (input.branchRent ?? 0);
   const utilities = economyFor(company.sector, company.realCompanyId).utilities * macro.index;
-  const taxes = Math.max(0, revenue * rules.taxRate);
-  const overhead = overheadFor(company, revenue, payroll + rent + utilities, rules.taxRate);
+  const taxes = Math.max(0, revenue * taxRate);
+  const overhead = overheadFor(company, revenue, payroll + rent + utilities, taxRate);
   const interest = loans.reduce((total, loan) => total + loan.remaining * loan.annualRate / 12, 0);
   const principal = loans.reduce((total, loan) => total + Math.min(loan.monthlyPrincipal, loan.remaining), 0);
   return cash + revenue - variableCosts - payroll - rent - utilities - overhead - taxes - interest - principal;

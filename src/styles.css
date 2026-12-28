@@ -145,3 +145,92 @@
 .campaign-impact{display:flex;flex-wrap:wrap;gap:5px}
 .campaign-impact span{font:9px var(--font-mono);padding:3px 6px;border-radius:4px;background:var(--secondary)}
 @media(max-width:900px){.area-grid,.team-panels,.campaign-grid{grid-template-columns:1fr}.office-notices{position:static;width:100%;margin-top:10px}}
+/* Fase 4: mercado, mapa, história, ciclos e fases */
+.cycle-dialog{max-width:520px!important;text-align:center;gap:10px!important}
+.cycle-dialog .summary-stats{margin:6px 0}
+.cycle-highlights{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.cycle-highlights span{font:9px var(--font-mono);padding:5px 8px;border:1px solid var(--border);border-radius:12px;color:var(--muted-foreground)}
+.cycle-bonus{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--positive);font-size:11px}
+.board-members{display:flex;justify-content:center;gap:14px;margin:4px 0}
+.board-members span{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:9px;color:var(--muted-foreground)}
+.board-members i{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--accent);color:var(--primary);font:700 11px var(--font-mono);font-style:normal}
+.board-goals{display:flex;flex-direction:column;gap:6px;text-align:left}
+.board-goals>div{display:flex;align-items:center;gap:9px;padding:9px 11px;border:1px solid var(--border);border-radius:7px;font-size:10px}
+.board-goals>div span{flex:1}
+.board-goals>div b{font:10px var(--font-mono)}
+.board-goals .met{border-color:color-mix(in oklch,var(--positive) 40%,var(--border));color:var(--positive)}
+.board-goals .missed{border-color:color-mix(in oklch,var(--destructive) 40%,var(--border));color:var(--destructive)}
+.year-awards{display:flex;flex-direction:column;gap:6px}
+.year-awards span{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--primary);font-size:11px}
+.phase-cutscene [data-slot=dialog-title]{display:flex;align-items:center;justify-content:center;gap:10px}
+.phase-cutscene [data-slot=dialog-title] svg{color:var(--primary)}
+.phase-ladder{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:10px 0}
+.phase-ladder span{font:9px var(--font-mono);padding:6px 10px;border:1px solid var(--border);border-radius:14px;color:var(--muted-foreground)}
+.phase-ladder span.current{border-color:var(--primary);color:var(--primary);background:var(--accent)}
+.ranking-list{display:flex;flex-direction:column;gap:6px}
+.ranking-row{display:grid;grid-template-columns:22px 28px minmax(0,1fr) 96px;grid-template-areas:"place symbol name share" ". . stats stats";align-items:center;gap:4px 9px;padding:9px 10px;border:1px solid var(--border);border-radius:7px;font-size:10px}
+.ranking-row.me{border-color:color-mix(in oklch,var(--primary) 45%,var(--border));background:color-mix(in oklch,var(--primary) 5%,transparent)}
+.ranking-row.gone{opacity:.55}
+.ranking-place{grid-area:place;font:10px var(--font-mono);color:var(--muted-foreground)}
+.ranking-symbol{grid-area:symbol;font:800 13px var(--font-mono)}
+.ranking-name{grid-area:name;min-width:0}
+.ranking-name strong{display:block;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ranking-name small{display:block;font-size:8px;color:var(--muted-foreground);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ranking-share{grid-area:share;display:flex;align-items:center;gap:8px}
+.ranking-share .progress-track{flex:1;height:5px}
+.ranking-share b{font:10px var(--font-mono);min-width:42px;text-align:right}
+.ranking-stats{grid-area:stats;display:flex;gap:12px;min-width:0;font:9px var(--font-mono);color:var(--muted-foreground);white-space:nowrap;overflow:hidden}
+.valuation-live{display:flex;align-items:baseline;gap:10px;margin:8px 0}
+.valuation-live strong{font:22px var(--font-mono)}
+.valuation-live span{font-size:10px}
+.valuation-chart{width:100%;height:70px;display:block;margin:6px 0 12px}
+.market-profiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.market-profiles>div{padding:13px;border:1px solid var(--border);border-radius:8px;background:color-mix(in oklch,var(--card) 82%,transparent)}
+.market-profiles span{display:flex;align-items:center;gap:7px;font-size:10px;color:var(--muted-foreground)}
+.market-profiles strong{display:block;font:17px var(--font-mono);margin:8px 0 4px}
+.market-profiles small{font-size:9px;color:var(--muted-foreground)}
+.map-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.map-tabs button{font-size:10px;padding:8px 12px;border:1px solid var(--border);border-radius:14px;color:var(--muted-foreground)}
+.map-tabs button.active{border-color:var(--primary);color:var(--primary);background:var(--accent)}
+.map-tabs small{margin-left:6px;font:7px var(--font-mono);letter-spacing:.8px;text-transform:uppercase}
+.region-map{position:relative;height:250px;border:1px solid var(--border);border-radius:8px;background:var(--background);overflow:hidden}
+.region-pin{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:4px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:var(--card);font-size:10px;color:var(--foreground)}
+.region-pin strong{font-size:10px;font-weight:600}
+.region-pin small{font-size:8px;color:var(--muted-foreground)}
+.region-pin.selected{border-color:var(--primary);box-shadow:0 0 0 3px color-mix(in oklch,var(--primary) 20%,transparent)}
+.region-dot{width:9px;height:9px;border-radius:50%;background:var(--muted-foreground)}
+.region-pin.heat-low .region-dot{background:var(--positive)}
+.region-pin.heat-mid .region-dot{background:oklch(.8 .13 85)}
+.region-pin.heat-high .region-dot{background:var(--destructive);animation:serverPulse 1.2s ease-in-out infinite}
+.region-pin.heat-high{border-color:color-mix(in oklch,var(--destructive) 45%,var(--border))}
+.region-pin.open .region-dot{background:transparent;border:1px dashed var(--muted-foreground)}
+.region-detail{padding:15px;border:1px solid var(--border);border-radius:8px;background:color-mix(in oklch,var(--card) 82%,transparent);display:flex;flex-direction:column;gap:12px}
+.region-head{display:flex;justify-content:space-between;align-items:flex-start;color:var(--primary)}
+.region-head h3{font-size:16px;color:var(--foreground);margin-top:6px}
+.region-status,.region-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:10px;color:var(--muted-foreground)}
+.region-actions small,.region-status small{font-size:9px}
+.region-bots{display:flex;flex-wrap:wrap;gap:10px;font:9px var(--font-mono)}
+.history-layout{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.achievement-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.achievement{display:flex;gap:9px;align-items:flex-start;padding:9px;border:1px solid var(--border);border-radius:7px;opacity:.45}
+.achievement svg{flex-shrink:0;margin-top:1px}
+.achievement strong{display:block;font-size:10px}
+.achievement span{display:block;font-size:9px;color:var(--muted-foreground);margin-top:3px;line-height:1.4}
+.achievement.unlocked{opacity:1;border-color:color-mix(in oklch,var(--primary) 40%,var(--border))}
+.achievement.unlocked svg{color:var(--primary)}
+.timeline{display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto}
+.timeline-item{padding:9px 11px;border-left:2px solid var(--border)}
+.timeline-item small{display:block;font:8px var(--font-mono);color:var(--muted-foreground);letter-spacing:.8px}
+.timeline-item strong{display:block;font-size:11px;margin-top:4px}
+.timeline-item span{display:block;font-size:9px;color:var(--muted-foreground);margin-top:4px;line-height:1.5}
+.timeline-crise{border-left-color:var(--destructive)}
+.timeline-fase,.timeline-conquista{border-left-color:var(--primary)}
+.timeline-filial{border-left-color:var(--positive)}
+.timeline-bot{border-left-color:var(--muted-foreground)}
+.brazil-map{width:100%;max-height:210px;display:block;margin-bottom:12px}
+.city-pin{cursor:pointer}
+.city-pin circle{fill:var(--muted-foreground);stroke:var(--background);stroke-width:2}
+.city-pin text{font:13px var(--font-sans);fill:var(--muted-foreground)}
+.city-pin.selected circle{fill:var(--primary)}
+.city-pin.selected text{fill:var(--foreground)}
+@media(max-width:900px){.ranking-row{grid-template-areas:"place symbol name share"}.ranking-stats{display:none}.market-profiles,.history-layout,.achievement-grid{grid-template-columns:1fr}}

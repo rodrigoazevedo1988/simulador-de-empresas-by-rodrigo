@@ -1,29 +1,41 @@
 import { create } from 'zustand';
-import { type Company, funding, money } from '@/config/game';
+import { defaultCompany, type Company, funding, money } from '@/config/game';
 import { eventById } from '@/config/events';
 import { BACKLASH_CHANCE, BACKLASH_REPUTATION, CAMPAIGN_GAP_DAYS, campaignById, type CampaignId } from '@/config/marketing';
 import { realCompanyById } from '@/config/realCompanies';
-import { areaById, HIRE_COST_MONTHS, SEVERANCE_MONTHS, WAGE_MAX, WAGE_MIN, type AreaId } from '@/config/team';
-import { capacityFor, capacityUpgradeCost, createProduct, economyFor, emptyToday, qualityFor, qualityUpgradeCost, rulesFor, simulatePeriod, type ProductState } from '@/engine/economy';
+import { headquartersRegion, regionById, regions } from '@/config/regions';
+import { areaById, areaIds, HIRE_COST_MONTHS, SEVERANCE_MONTHS, WAGE_MAX, WAGE_MIN, type AreaId } from '@/config/team';
+import { newlyUnlocked, type AchievementContext } from '@/engine/achievements';
+import { competitorFor, createBots, marketShares, stepBots } from '@/engine/bots';
+import { branchCapacity, branchOpenCost, branchRents, branchStaff, branchUpgradeCost, MAX_BRANCH_LEVEL, servedRegions, taxFactor, type Branch } from '@/engine/branches';
+import { boardReview, weeklyReport, yearReview, type BoardVerdict, type WeekReport, type YearReview } from '@/engine/cycles';
+import { capacityFor, capacityUpgradeCost, createProduct, economyFor, emptyToday, profileAttraction, qualityFor, qualityUpgradeCost, rulesFor, simulatePeriod, type ProductState } from '@/engine/economy';
 import { deliverDue, isCrisisEvent, monthlyRevenue, pendingDecisions, pushLog, pushMail, resolveEvent as resolveEventState, spawnEvent, startDay } from '@/engine/events';
-import { closeMonth, debtFor, debtLimitFor, fundingEquity, initialLoans, loanOptionsFor, makeLoan, projectedMonthEnd, type MonthStatement } from '@/engine/finance';
+import { closeMonth, companyValuation, debtFor, fundingEquity, initialLoans, loanOptionsFor, makeLoan, projectedMonthEnd, type MonthStatement } from '@/engine/finance';
 import { defaultMacro, exchangeCostFactor } from '@/engine/macro';
 import { campaignDemandBoost, campaignMoraleToday, campaignReputationToday, reputationTarget, stepReputation } from '@/engine/marketing';
 import { aggregateModifiers } from '@/engine/modifiers';
-import { addHeadcount, areaSalary, defaultTeam, moraleTarget, nextName, staffingFor, stepMorale, stepTurnover } from '@/engine/people';
+import { addHeadcount, areaSalary, defaultTeam, moraleTarget, nextName, staffingFor, stepMorale, stepTurnover, totalPeople } from '@/engine/people';
+import { canOpenBranches, creditLimit, maxCapacityLevel, phaseFor, phaseInfo, phaseRank, type PhaseId } from '@/engine/phases';
 import { rngNext, rngSeed } from '@/engine/rng';
 import { DAYS_PER_MONTH, END, START, monthIndexOf, tick, type Speed } from '@/engine/time';
 import { clamp } from '@/engine/util';
-import { type DayResult, type GameData, type LogEntry, type MailMessage } from './save';
+import { type DayResult, type GameData, type LogEntry, type MailMessage, type TimelineKind } from './save';
 
 export type { DayResult, LogEntry, MailMessage } from './save';
 
 export type Notice = { id: number; day: number; minute: number; tone: 'info' | 'warning' | 'danger' | 'positive'; title: string; text: string; eventId: number | null };
 export type AlertLevel = 'calmo' | 'alerta' | 'crise';
+type NoticeDraft = { tone: Notice['tone']; title: string; text: string; eventId: number | null };
+type Step = { state: GameData; notices: NoticeDraft[]; weekReport?: WeekReport | undefined; boardMeeting?: BoardVerdict | undefined; yearReview?: YearReview | undefined; phaseCutscene?: PhaseId | undefined };
 
 export type GameState = GameData & {
   notices: Notice[];
   noticeId: number;
+  weekReport: WeekReport | null;
+  boardMeeting: BoardVerdict | null;
+  yearReview: YearReview | null;
+  phaseCutscene: PhaseId | null;
   start: (company: Company) => void;
   load: (data: GameData) => void;
   advance: (ms: number) => void;
@@ -43,17 +55,30 @@ export type GameState = GameData & {
   setWageLevel: (level: number) => void;
   startCampaign: (id: CampaignId) => void;
   dismissNotice: (id: number) => void;
+  openBranch: (regionId: string, mode: Branch['mode']) => void;
+  upgradeBranch: (id: number) => void;
+  closeDialog: (dialog: 'week' | 'board' | 'year' | 'phase') => void;
 };
 
 function initialMail(company: Company): MailMessage {
   return { id: 1, day: 1, minute: START, sender: 'Empresa OS', subject: `Bem-vindo à ${company.name}`, body: `Sua empresa está aberta em ${company.city}. Ajuste o produto, acompanhe as vendas e use o Finanças para entender o caixa. O primeiro fechamento mensal acontece ao fim do dia 30.`, kind: 'info', read: false, eventId: null, category: null };
 }
 
+const branchLevels = (state: GameData) => state.branches.map((branch) => branch.level);
+const regionsFor = (state: GameData) => servedRegions(state.company!, state.branches);
+
+function competitorsFor(state: GameData) {
+  const company = state.company!;
+  const config = economyFor(company.sector, company.realCompanyId);
+  const competition = new Map(regionsFor(state).map((region) => [region.id, region.competition]));
+  return (regionId: string, profile: 'b2b' | 'b2c') => competitorFor(state.bots, regionId, profile, config.elasticity, competition.get(regionId) ?? 1);
+}
+
 /** Multiplicadores que a equipe, as campanhas, os efeitos temporários e o câmbio aplicam à operação. */
 export function operationMultipliers(state: GameData) {
   const company = state.company;
   if (!company) return { demandMultiplier: 1, costMultiplier: 1, qualityBonus: 0 };
-  const staff = staffingFor(state.product, state.team, state.morale);
+  const staff = staffingFor(state.product, state.team, state.morale, branchLevels(state));
   const mods = aggregateModifiers(state.modifiers, state.day);
   return {
     demandMultiplier: staff.reach * (1 + (staff.productivity - 1) * 0.5) * mods.demand * (1 + campaignDemandBoost(state.campaigns, state.day)),
@@ -62,14 +87,15 @@ export function operationMultipliers(state: GameData) {
   };
 }
 
-/** Capacidade efetiva do dia: infraestrutura × entrega da equipe × produtividade × efeitos. */
+/** Capacidade efetiva do dia: sede e filiais × entrega da equipe × produtividade × efeitos. */
 export function capacityNow(state: GameData): number {
   const company = state.company;
   if (!company) return 1;
-  const staff = staffingFor(state.product, state.team, state.morale);
+  const staff = staffingFor(state.product, state.team, state.morale, branchLevels(state));
   const mods = aggregateModifiers(state.modifiers, state.day);
-  const base = capacityFor(company.sector, state.product, company.realCompanyId, { delivery: staff.delivery, morale: staff.productivity });
-  return Math.max(1, Math.round(base * mods.capacity));
+  const hq = capacityFor(company.sector, state.product, company.realCompanyId);
+  const branches = state.branches.reduce((total, branch) => total + branchCapacity(company, branch, state.product), 0);
+  return Math.max(1, Math.round((hq + branches) * staff.delivery * staff.productivity * mods.capacity));
 }
 
 function syncCapacity(state: GameData): GameData {
@@ -77,11 +103,32 @@ function syncCapacity(state: GameData): GameData {
   return capacity === state.today.capacity ? state : { ...state, today: { ...state.today, capacity } };
 }
 
+/** Participação da empresa e posição no ranking da região-sede. */
+export function marketPosition(state: GameData): { share: number; position: number; companies: number } {
+  const company = state.company;
+  if (!company) return { share: 0, position: 1, companies: 1 };
+  const hq = headquartersRegion(company.city);
+  const config = economyFor(company.sector, company.realCompanyId);
+  const staff = staffingFor(state.product, state.team, state.morale, branchLevels(state));
+  const shares = marketShares({
+    bots: state.bots, regionId: hq.id, elasticity: config.elasticity, b2bShare: config.b2bShare, regionCompetition: hq.competition,
+    player: { b2b: profileAttraction('b2b', company, state.product, state.reputation, staff.qualityBonus), b2c: profileAttraction('b2c', company, state.product, state.reputation, staff.qualityBonus) },
+  });
+  const values = [shares.player, ...Object.values(shares.bots)];
+  return { share: shares.player, position: values.filter((value) => value > shares.player).length + 1, companies: values.length };
+}
+
+function taxMultiplierFor(state: GameData): number {
+  const demand: Record<string, number> = {};
+  for (const [id, value] of Object.entries(state.today.byRegion)) demand[id] = value.demand;
+  return taxFactor(regionsFor(state), demand);
+}
+
 /** Caixa projetado para o fechamento do mês. */
 export function projectedCash(state: GameData): number {
   const company = state.company;
   if (!company) return state.cash;
-  return projectedMonthEnd({ company, day: state.day, cash: state.cash, loans: state.loans, month: state.month, history: state.history, team: state.team, macro: state.macro });
+  return projectedMonthEnd({ company, day: state.day, cash: state.cash, loans: state.loans, month: state.month, history: state.history, team: state.team, macro: state.macro, branchRent: branchRents(company, state.branches, state.macro.index), taxMultiplier: taxMultiplierFor(state) });
 }
 
 export function alertLevel(state: GameData): AlertLevel {
@@ -91,11 +138,39 @@ export function alertLevel(state: GameData): AlertLevel {
   return 'calmo';
 }
 
+function addTimeline(state: GameData, kind: TimelineKind, title: string, detail: string): GameData {
+  const timeline = [...state.timeline, { id: state.timelineId, day: state.day, kind, title, detail }].slice(-200);
+  return { ...state, timeline, timelineId: state.timelineId + 1 };
+}
+
+function achievementContext(state: GameData): AchievementContext {
+  return {
+    day: state.day, cash: state.cash, reputation: state.reputation, morale: state.morale, people: totalPeople(state.team), phase: state.phase,
+    branches: state.branches.length, cumulativeRevenue: state.cumulativeRevenue, loans: state.loans.length, capacityLevel: state.product.capacityLevel,
+    profitableMonths: state.profitableMonths, marketPosition: marketPosition(state).position, hires: state.stats.hires, dismissals: state.stats.dismissals,
+    campaigns: state.stats.campaigns, investments: state.stats.investments, crises: state.stats.crises, wasNegative: state.stats.wasNegative,
+  };
+}
+
+function checkAchievements(state: GameData, notices: NoticeDraft[]): GameData {
+  if (!state.company) return state;
+  const unlocked = newlyUnlocked(state.achievements, achievementContext(state));
+  if (unlocked.length === 0) return state;
+  let next: GameData = { ...state, achievements: [...state.achievements, ...unlocked.map((achievement) => achievement.id)] };
+  for (const achievement of unlocked) {
+    next = addTimeline(next, 'conquista', `Conquista: ${achievement.name}`, achievement.description);
+    notices.push({ tone: 'positive', title: `Conquista: ${achievement.name}`, text: achievement.description, eventId: null });
+  }
+  return next;
+}
+
 function simulateTo(state: GameData, target: number): GameData {
   const company = state.company;
   if (!company) return { ...state, minute: target };
   const mult = operationMultipliers(state);
   const config = economyFor(company.sector, company.realCompanyId);
+  const regions = regionsFor(state);
+  const competitors = competitorsFor(state);
   let next = state;
   let minute = state.minute;
   while (minute < target) {
@@ -103,9 +178,14 @@ function simulateTo(state: GameData, target: number): GameData {
     const boundary = periodStart + 60;
     if (boundary > target) break;
     const today = next.today;
-    const result = simulatePeriod({ company, product: next.product, reputation: next.reputation, day: next.day, fromMinute: periodStart, toMinute: boundary, remainingCapacity: today.capacity - today.sales, ...mult });
+    const result = simulatePeriod({ company, product: next.product, reputation: next.reputation, day: next.day, fromMinute: periodStart, toMinute: boundary, remainingCapacity: today.capacity - today.sales, ...mult, regions, competitors });
     const hadUnmet = today.unmet >= 1;
     const firstSale = today.sales === 0 && result.sales > 0;
+    const byRegion = { ...today.byRegion };
+    for (const [id, value] of Object.entries(result.byRegion)) {
+      const current = byRegion[id] ?? { demand: 0, sales: 0, unmet: 0 };
+      byRegion[id] = { demand: current.demand + value.demand, sales: current.sales + value.sales, unmet: current.unmet + value.unmet };
+    }
     let updated: GameData = {
       ...next,
       minute: boundary,
@@ -122,6 +202,7 @@ function simulateTo(state: GameData, target: number): GameData {
         b2cSales: today.b2cSales + result.b2c.sales,
         b2bDemand: today.b2bDemand + result.b2b.demand,
         b2cDemand: today.b2cDemand + result.b2c.demand,
+        byRegion,
       },
       month: { revenue: next.month.revenue + result.revenue, variableCosts: next.month.variableCosts + result.variableCosts },
     };
@@ -143,12 +224,12 @@ function deliver(state: GameData): { state: GameData; crisis: boolean } {
   return { state: result.state, crisis: result.delivered.some((instance) => isCrisisEvent(eventById(instance.eventId))) };
 }
 
-/** Fim do expediente: reputação, moral, saídas e encerramento de campanhas e efeitos. */
-function endOfDay(state: GameData, result: DayResult): GameData {
+/** Fim do expediente: reputação, moral, saídas, encerramento de campanhas e efeitos, e os bots. */
+function endOfDay(state: GameData, result: DayResult, notices: NoticeDraft[]): GameData {
   const company = state.company!;
   const rules = rulesFor(company.difficulty);
   const real = realCompanyById(company.realCompanyId);
-  const staff = staffingFor(state.product, state.team, state.morale);
+  const staff = staffingFor(state.product, state.team, state.morale, branchLevels(state));
   const quality = qualityFor(state.product) + staff.qualityBonus;
   const utilization = state.today.capacity > 0 ? result.demand / state.today.capacity : 0;
   const reputation = stepReputation({
@@ -168,72 +249,169 @@ function endOfDay(state: GameData, result: DayResult): GameData {
     next = pushMail(next, { sender: 'RH', subject: `Saída em ${area}`, body: people === 1 ? 'Uma pessoa da equipe pediu demissão. Moral baixa aumenta o risco de novas saídas.' : `${people} pessoas de ${area} saíram. Moral baixa aumenta o risco de novas saídas.` }, { kind: 'warning' });
   }
   const day = state.day;
-  return { ...next, campaigns: next.campaigns.filter((campaign) => campaign.endsDay > day + 1), modifiers: next.modifiers.filter((modifier) => modifier.untilDay > day + 1) };
+  next = { ...next, campaigns: next.campaigns.filter((campaign) => campaign.endsDay > day + 1), modifiers: next.modifiers.filter((modifier) => modifier.untilDay > day + 1) };
+
+  const hq = headquartersRegion(company.city);
+  const config = economyFor(company.sector, company.realCompanyId);
+  const botStep = stepBots({
+    bots: next.bots,
+    day,
+    hqRegionId: hq.id,
+    playerRegions: regionsFor(state).map((region) => region.id),
+    regionIds: regions.map((region) => region.id),
+    player: { price: state.product.price / config.referencePrice, quality: qualityFor(state.product), reputation },
+    rng: next.rng,
+  });
+  next = { ...next, bots: botStep.bots, rng: botStep.rng };
+  for (const news of botStep.news) {
+    next = pushMail(next, { sender: 'Mercado', subject: news.title, body: news.body }, { kind: 'info', category: 'noticia' });
+    next = addTimeline(next, 'bot', news.title, news.body);
+    notices.push({ tone: news.kind === 'implosao' ? 'positive' : news.kind === 'preco' ? 'warning' : 'info', title: news.title, text: 'Notícia do mercado', eventId: null });
+    if (news.kind === 'preco') next = { ...next, scheduled: [...next.scheduled, { id: next.scheduledId, dueDay: day + 1, chance: 1, effects: [], followUp: 'noticia-concorrente', origin: news.botId }], scheduledId: next.scheduledId + 1 };
+  }
+  return next;
 }
 
-function completeDay(state: GameData): GameData {
+function completeDay(state: GameData): Step {
   const company = state.company;
-  if (!company) return state;
-  let next = state;
+  const notices: NoticeDraft[] = [];
+  if (!company) return { state, notices };
+  const day = state.day;
+  const revenue = state.today.revenue;
+  const operating = revenue - state.today.variableCosts;
+  let next: GameData = { ...state, cumulativeRevenue: state.cumulativeRevenue + revenue, quarterRevenue: state.quarterRevenue + revenue, quarterProfit: state.quarterProfit + operating };
   let monthClose: MonthStatement | null = null;
-  if (state.day % DAYS_PER_MONTH === 0) {
-    const closing = closeMonth({ company, day: state.day, cash: next.cash, loans: next.loans, totals: next.month, team: next.team, macro: next.macro });
+  if (day % DAYS_PER_MONTH === 0) {
+    const closing = closeMonth({ company, day, cash: next.cash, loans: next.loans, totals: next.month, team: next.team, macro: next.macro, branchRent: branchRents(company, next.branches, next.macro.index), taxMultiplier: taxMultiplierFor(next) });
     monthClose = closing.statement;
-    next = { ...next, cash: closing.cashAfter, loans: closing.loans, macro: closing.macro, lastStatement: closing.statement, month: { revenue: 0, variableCosts: 0 } };
+    next = {
+      ...next,
+      cash: closing.cashAfter, loans: closing.loans, macro: closing.macro, lastStatement: closing.statement, month: { revenue: 0, variableCosts: 0 },
+      monthly: [...next.monthly, { month: closing.statement.month, revenue: closing.statement.revenue, result: closing.statement.netResult }].slice(-36),
+      profitableMonths: closing.statement.netResult > 0 ? next.profitableMonths + 1 : 0,
+    };
     next = pushLog(next, 'finance', `Fechamento mensal: resultado ${money(closing.statement.netResult)}`, END);
     next = pushMail(next, { sender: 'Finanças', subject: `DRE do mês ${closing.statement.month} disponível`, body: `Receita de ${money(closing.statement.revenue)}, resultado líquido de ${money(closing.statement.netResult)} e caixa final de ${money(closing.statement.cashAfter)}. Abra o Finanças para ver o demonstrativo completo.` }, { kind: 'finance' });
   }
-  const result: DayResult = { day: state.day, sales: next.today.sales, revenue: next.today.revenue, variableCosts: next.today.variableCosts, operatingResult: next.today.revenue - next.today.variableCosts, demand: next.today.demand, unmet: next.today.unmet, cashAfter: next.cash, monthClose };
-  next = endOfDay({ ...next, minute: END, speed: 0, summary: true, lastDay: result, history: [...next.history, result].slice(-45) }, result);
-  const month = monthIndexOf(state.day);
+  const result: DayResult = { day, sales: next.today.sales, revenue, variableCosts: next.today.variableCosts, operatingResult: operating, demand: next.today.demand, unmet: next.today.unmet, cashAfter: next.cash, monthClose, byRegion: next.today.byRegion };
+  next = endOfDay({ ...next, minute: END, speed: 0, summary: true, lastDay: result, history: [...next.history, result].slice(-45) }, result, notices);
+
+  let phaseCutscene: PhaseId | undefined;
+  const recent = next.history.slice(-30);
+  const annualRevenue = recent.length > 0 ? (recent.reduce((total, item) => total + item.revenue, 0) / recent.length) * 360 : 0;
+  const earned = phaseFor({ cumulativeRevenue: next.cumulativeRevenue, people: totalPeople(next.team), profitableMonths: next.profitableMonths, annualRevenue });
+  if (phaseRank(earned) > phaseRank(next.phase)) {
+    const info = phaseInfo(earned);
+    next = { ...next, phase: earned };
+    next = addTimeline(next, 'fase', `Nova fase: ${info.name}`, info.unlocks);
+    next = pushMail(next, { sender: 'Diretoria', subject: `Sua empresa agora é ${info.name}`, body: `A ${company.name} alcançou a fase ${info.name}. Isso libera: ${info.unlocks.toLowerCase()}.` }, { kind: 'info' });
+    notices.push({ tone: 'positive', title: `Nova fase: ${info.name}`, text: info.unlocks, eventId: null });
+    phaseCutscene = earned;
+  }
+
+  let weekReport: WeekReport | undefined;
+  if (day % 7 === 0) {
+    const position = marketPosition(next);
+    weekReport = weeklyReport({ day, history: next.history, cash: next.cash, share: position.share, previousShare: next.lastWeekShare, pending: pendingDecisions(next).length });
+    next = { ...next, lastWeekShare: position.share };
+    next = pushMail(next, { sender: 'Relatórios', subject: `Relatório da semana ${weekReport.week}`, body: `Receita de ${money(weekReport.revenue)}, resultado de ${money(weekReport.result)} e caixa de ${money(weekReport.cash)}. ${weekReport.highlights.join(' · ')}.` }, { kind: 'finance' });
+  }
+
+  let boardMeeting: BoardVerdict | undefined;
+  if (day % 90 === 0) {
+    boardMeeting = boardReview({ quarterRevenue: next.quarterRevenue, previousQuarterRevenue: next.previousQuarterRevenue, quarterProfit: next.quarterProfit, reputation: next.reputation, cash: next.cash });
+    const warnings = boardMeeting.outcome === 'advertencia' ? next.board.warnings + 1 : boardMeeting.outcome === 'aprovado' ? 0 : next.board.warnings;
+    next = {
+      ...next,
+      cash: next.cash + boardMeeting.bonus,
+      morale: clamp(next.morale + (boardMeeting.outcome === 'aprovado' ? 4 : boardMeeting.outcome === 'advertencia' ? -5 : 0), 0, 100),
+      reputation: clamp(next.reputation - (boardMeeting.outcome === 'advertencia' ? 3 : 0), 0, 100),
+      previousQuarterRevenue: next.quarterRevenue, quarterRevenue: 0, quarterProfit: 0,
+      board: { warnings, dismissed: next.board.dismissed || (company.difficulty === 'Hardcore' && warnings >= 2), lastMeetingDay: day, lastOutcome: boardMeeting.outcome },
+    };
+    next = addTimeline(next, 'conselho', `Reunião do conselho: ${boardMeeting.outcome}`, boardMeeting.message);
+    next = pushMail(next, { sender: 'Conselho', subject: 'Ata da Reunião do Conselho', body: `${boardMeeting.message} Metas atendidas: ${boardMeeting.met} de ${boardMeeting.goals.length}.` }, { kind: 'finance' });
+  }
+
+  let yearReview: YearReview | undefined;
+  if (day % 360 === 0) {
+    const position = marketPosition(next);
+    yearReview = yearReviewOf(next, position);
+    next = { ...next, previousYearRevenue: yearReview.revenue };
+    next = addTimeline(next, 'marco', `Fim do ano ${yearReview.year}`, `Receita de ${money(yearReview.revenue)} e resultado de ${money(yearReview.profit)}.`);
+  }
+
+  next = checkAchievements(next, notices);
+  const valuation = companyValuation({ company, history: next.history, today: next.today, loans: next.loans, reputation: next.reputation });
+  next = { ...next, valuationHistory: [...next.valuationHistory, { day, value: valuation }].slice(-90) };
+  if (next.cash < 0 && !next.stats.wasNegative) next = { ...next, stats: { ...next.stats, wasNegative: true } };
+
+  const month = monthIndexOf(day);
   if ((next.cash < 0 || projectedCash(next) < 0) && next.alertMonth !== month) {
     next = { ...next, alertMonth: month };
     next = next.cash < 0
       ? pushMail(next, { sender: 'CFO', subject: 'Caixa negativo', body: 'O caixa ficou negativo depois do fechamento. Revise custos, tome crédito ou ajuste a operação: o alerta vermelho fica ligado até o caixa voltar ao azul.' }, { kind: 'warning' })
       : pushMail(next, { sender: 'CFO', subject: 'Alerta amarelo: caixa projetado negativo', body: 'Pelas contas de hoje, o caixa não fecha o mês no azul. Aumente vendas, corte custos ou antecipe crédito.' }, { kind: 'warning' });
   }
-  return next;
+  return { state: next, notices, weekReport, boardMeeting, yearReview, phaseCutscene };
 }
 
-function advanceState(state: GameData, ms: number, speed: Speed): GameData {
-  if (!state.company || state.summary || speed === 0) return state;
+function yearReviewOf(state: GameData, position: { position: number; companies: number }): YearReview {
+  return yearReview({ day: state.day, months: state.monthly, position: position.position, companies: position.companies, previousYearRevenue: state.previousYearRevenue });
+}
+
+function advanceState(state: GameData, ms: number, speed: Speed): Step {
+  if (!state.company || state.summary || speed === 0) return { state, notices: [] };
   let target = tick(state.minute, ms, speed);
   const arrivals = state.events.filter((event) => event.status === 'agendado' && event.minute > state.minute).map((event) => event.minute);
   if (arrivals.length > 0) target = Math.min(target, Math.min(...arrivals));
   const delivery = deliver(simulateTo(state, target));
   if (target >= END) return completeDay(delivery.state);
-  if (delivery.crisis && state.company.autoPause) return { ...delivery.state, speed: 0 };
-  return delivery.state;
+  if (delivery.crisis && state.company.autoPause) return { state: { ...delivery.state, speed: 0 }, notices: [] };
+  return { state: delivery.state, notices: [] };
 }
 
-function startDayState(state: GameData): GameData {
+function startDayState(state: GameData): Step {
   const company = state.company;
-  if (!company) return state;
+  if (!company) return { state, notices: [] };
   const day = state.day + 1;
   const next = startDay({ ...state, day, minute: START });
-  return pushLog({ ...next, day, minute: START, summary: false, speed: 1, today: emptyToday(company, next.product, capacityNow(next)) }, 'info', 'Novo expediente iniciado', START);
+  return { state: pushLog({ ...next, day, minute: START, summary: false, speed: 1, today: emptyToday(company, next.product, capacityNow(next)) }, 'info', 'Novo expediente iniciado', START), notices: [] };
 }
 
-/** Notificações flutuantes para eventos recém-entregues e alertas de caixa. */
-function noticesFor(prev: GameState, next: GameData): Pick<GameState, 'notices' | 'noticeId'> {
+/** Notificações flutuantes para eventos recém-entregues, alertas de caixa e avisos do dia. */
+function noticesFor(prev: GameState, next: GameData, drafts: NoticeDraft[]): Pick<GameState, 'notices' | 'noticeId'> {
   const before = new Set(prev.events.filter((event) => event.status === 'pendente').map((event) => event.id));
   let notices = prev.notices;
   let noticeId = prev.noticeId;
+  const push = (draft: NoticeDraft) => {
+    notices = [{ id: noticeId, day: next.day, minute: next.minute, ...draft }, ...notices].slice(0, 4);
+    noticeId += 1;
+  };
   for (const instance of next.events) {
     if (instance.status !== 'pendente' || before.has(instance.id)) continue;
     const event = eventById(instance.eventId);
     if (!event) continue;
     const tone: Notice['tone'] = isCrisisEvent(event) ? 'danger' : event.category === 'proposta' ? 'positive' : event.category === 'equipe' ? 'warning' : 'info';
-    notices = [{ id: noticeId, day: next.day, minute: next.minute, tone, title: event.title, text: `${event.sender} · decisão pendente`, eventId: instance.id }, ...notices].slice(0, 4);
-    noticeId += 1;
+    push({ tone, title: event.title, text: `${event.sender} · decisão pendente`, eventId: instance.id });
   }
   if (next.alertMonth !== prev.alertMonth && next.company) {
     const red = next.cash < 0;
-    const tone: Notice['tone'] = red ? 'danger' : 'warning';
-    notices = [{ id: noticeId, day: next.day, minute: next.minute, tone, title: red ? 'Caixa negativo' : 'Alerta amarelo', text: red ? 'O CFO pede atenção imediata.' : 'O caixa projetado para o fechamento está negativo.', eventId: null }, ...notices].slice(0, 4);
-    noticeId += 1;
+    push({ tone: red ? 'danger' : 'warning', title: red ? 'Caixa negativo' : 'Alerta amarelo', text: red ? 'O CFO pede atenção imediata.' : 'O caixa projetado para o fechamento está negativo.', eventId: null });
   }
+  for (const draft of drafts) push(draft);
   return { notices, noticeId };
+}
+
+function applyStep(prev: GameState, step: Step): Partial<GameState> {
+  return {
+    ...step.state,
+    ...noticesFor(prev, step.state, step.notices),
+    weekReport: step.weekReport ?? null,
+    boardMeeting: step.boardMeeting ?? null,
+    yearReview: step.yearReview ?? null,
+    phaseCutscene: step.phaseCutscene ?? null,
+  };
 }
 
 export const useGame = create<GameState>((set) => ({
@@ -248,7 +426,7 @@ export const useGame = create<GameState>((set) => ({
   morale: 80,
   equity: 100,
   loans: [],
-  today: { sales: 0, revenue: 0, variableCosts: 0, demand: 0, marketDemand: 0, unmet: 0, capacity: 18, b2bSales: 0, b2cSales: 0, b2bDemand: 0, b2cDemand: 0 },
+  today: emptyToday({ ...defaultCompany }, createProduct('tech')),
   month: { revenue: 0, variableCosts: 0 },
   history: [],
   lastDay: null,
@@ -271,49 +449,88 @@ export const useGame = create<GameState>((set) => ({
   eventGap: 3,
   lastEventDay: 0,
   alertMonth: 0,
+  bots: [],
+  branches: [],
+  branchId: 1,
+  phase: 'garagem',
+  cumulativeRevenue: 0,
+  profitableMonths: 0,
+  monthly: [],
+  quarterRevenue: 0,
+  quarterProfit: 0,
+  previousQuarterRevenue: 0,
+  previousYearRevenue: 0,
+  lastWeekShare: 0,
+  timeline: [],
+  timelineId: 1,
+  achievements: [],
+  stats: { hires: 0, dismissals: 0, campaigns: 0, investments: 0, crises: 0, wasNegative: false },
+  board: { warnings: 0, dismissed: false, lastMeetingDay: null, lastOutcome: null },
+  valuationHistory: [],
   notices: [],
   noticeId: 1,
+  weekReport: null,
+  boardMeeting: null,
+  yearReview: null,
+  phaseCutscene: null,
   start: (company) => {
     const real = realCompanyById(company.realCompanyId);
     const product = createProduct(company.sector, company.realCompanyId);
     const source = funding[company.funding] ?? funding[0]!;
     const loans = initialLoans(company);
+    const team = defaultTeam(company);
+    const created = createBots(company.sector, company.difficulty, headquartersRegion(company.city).id, rngSeed(Date.now()));
+    const phase = real ? phaseFor({ cumulativeRevenue: 0, people: totalPeople(team), profitableMonths: 0, annualRevenue: real.annualRevenue }) : 'garagem';
     set({
       company, day: 1, minute: START, speed: 1, cash: real?.startingCash ?? source.amount, summary: false,
       product, reputation: real?.reputation ?? 50, morale: 80, equity: fundingEquity(company), loans,
       today: emptyToday(company, product), month: { revenue: 0, variableCosts: 0 }, history: [], lastDay: null, lastStatement: null,
       logs: [{ id: 1, day: 1, minute: START, kind: 'info' as const, text: `Expediente iniciado em ${company.city}` }], logId: 2,
-      emails: [initialMail(company)], mailId: 2, rng: rngSeed(Date.now()),
-      team: defaultTeam(company), macro: defaultMacro, modifiers: [], modifierId: 1, campaigns: [], scheduled: [], scheduledId: 1,
-      events: [], eventId: 1, eventHistory: [], eventGap: 3, lastEventDay: 0, alertMonth: 0, notices: [], noticeId: 1,
+      emails: [initialMail(company)], mailId: 2, rng: created.rng,
+      team, macro: defaultMacro, modifiers: [], modifierId: 1, campaigns: [], scheduled: [], scheduledId: 1,
+      events: [], eventId: 1, eventHistory: [], eventGap: 3, lastEventDay: 0, alertMonth: 0,
+      bots: created.bots, branches: [], branchId: 1, phase, cumulativeRevenue: 0, profitableMonths: 0, monthly: [],
+      quarterRevenue: 0, quarterProfit: 0, previousQuarterRevenue: 0, previousYearRevenue: 0, lastWeekShare: 0,
+      timeline: [{ id: 1, day: 1, kind: 'marco' as const, title: 'Fundação', detail: `A ${company.name} abriu as portas em ${company.city}.` }], timelineId: 2,
+      achievements: [], stats: { hires: 0, dismissals: 0, campaigns: 0, investments: 0, crises: 0, wasNegative: false },
+      board: { warnings: 0, dismissed: false, lastMeetingDay: null, lastOutcome: null }, valuationHistory: [],
+      notices: [], noticeId: 1, weekReport: null, boardMeeting: null, yearReview: null, phaseCutscene: null,
     });
   },
-  load: (data) => set({ ...data, speed: 0, notices: [] }),
+  load: (data) => set({ ...data, speed: 0, notices: [], weekReport: null, boardMeeting: null, yearReview: null, phaseCutscene: null }),
   advance: (ms) => set((state) => {
     if (!state.company || state.summary || state.speed === 0) return state;
-    const next = advanceState(state, ms, state.speed);
-    return { ...next, ...noticesFor(state, next) };
+    return applyStep(state, advanceState(state, ms, state.speed));
   }),
   setSpeed: (speed) => set((state) => state.summary ? state : { speed }),
   finish: () => set((state) => {
     if (!state.company || state.summary) return state;
-    const next = completeDay(deliver(simulateTo(state, END)).state);
-    return { ...next, ...noticesFor(state, next) };
+    return applyStep(state, completeDay(deliver(simulateTo(state, END)).state));
   }),
   next: () => set((state) => {
     if (!state.company) return state;
-    const next = startDayState(state);
-    return { ...next, ...noticesFor(state, next) };
+    return applyStep(state, startDayState(state));
   }),
   skipToEvent: () => set((state) => {
     if (!state.company) return state;
-    let next: GameData = state;
+    let current: GameData = state;
+    const notices: NoticeDraft[] = [];
+    let weekReport: WeekReport | undefined;
+    let boardMeeting: BoardVerdict | undefined;
+    let yearReview: YearReview | undefined;
+    let phaseCutscene: PhaseId | undefined;
     for (let step = 0; step < 3600; step += 1) {
-      if (!next.company || pendingDecisions(next).length > 0 || next.cash < 0) break;
-      if (next.alertMonth !== state.alertMonth) break;
-      next = next.summary ? startDayState(next) : advanceState(next, 2500, 1);
+      if (!current.company || pendingDecisions(current).length > 0 || current.cash < 0) break;
+      if (current.alertMonth !== state.alertMonth) break;
+      const result = current.summary ? startDayState(current) : advanceState(current, 2500, 1);
+      current = result.state;
+      notices.push(...result.notices);
+      weekReport = result.weekReport ?? weekReport;
+      boardMeeting = result.boardMeeting ?? boardMeeting;
+      yearReview = result.yearReview ?? yearReview;
+      phaseCutscene = result.phaseCutscene ?? phaseCutscene;
     }
-    return { ...next, speed: 0, ...noticesFor(state, next) };
+    return applyStep(state, { state: { ...current, speed: 0 }, notices, weekReport, boardMeeting, yearReview, phaseCutscene });
   }),
   setPrice: (price) => set((state) => {
     if (!state.company || state.summary || !Number.isFinite(price)) return state;
@@ -330,12 +547,12 @@ export const useGame = create<GameState>((set) => ({
     return pushLog({ ...state, cash: state.cash - cost, product }, 'info', `P&D concluído: qualidade +5 (−${money(cost)})`);
   }),
   upgradeCapacity: () => set((state) => {
-    if (!state.company || state.summary || state.product.capacityLevel >= 6) return state;
+    if (!state.company || state.summary || state.product.capacityLevel >= maxCapacityLevel(state.phase)) return state;
     const cost = capacityUpgradeCost(state.product, state.company);
     if (state.cash < cost) return state;
     const product = { ...state.product, capacityLevel: state.product.capacityLevel + 1 };
     const next = syncCapacity({ ...state, cash: state.cash - cost, product });
-    return pushLog(next, 'info', `Capacidade ampliada para ${next.today.capacity} ${economyFor(state.company.sector, state.company.realCompanyId).unit}/dia (−${money(cost)})`);
+    return pushLog(next, 'info', `Capacidade da sede ampliada para ${next.today.capacity} ${economyFor(state.company.sector, state.company.realCompanyId).unit}/dia (−${money(cost)})`);
   }),
   setSupplier: (supplier) => set((state) => {
     if (!state.company || state.summary || supplier === state.product.supplier) return state;
@@ -344,7 +561,7 @@ export const useGame = create<GameState>((set) => ({
   }),
   takeLoan: (amount) => set((state) => {
     if (!state.company || state.summary || !loanOptionsFor(state.company).includes(amount)) return state;
-    if (debtFor(state.loans) + amount > debtLimitFor(state.company)) return state;
+    if (debtFor(state.loans) + amount > creditLimit(state.company, state.phase)) return state;
     const rate = state.macro.selic + rulesFor(state.company.difficulty).interestSpread;
     const loan = makeLoan(`loan-${state.day}-${state.loans.length + 1}`, amount, 12, rate, state.day);
     const next = pushMail({ ...state, cash: state.cash + amount, loans: [...state.loans, loan] }, { sender: 'Finanças', subject: `Crédito de ${money(amount)} aprovado`, body: `O valor entrou no caixa. O contrato tem 12 parcelas, juros anuais de ${(rate * 100).toFixed(2).replace('.', ',')}% e amortização mensal no fechamento.` }, { kind: 'finance' });
@@ -352,8 +569,17 @@ export const useGame = create<GameState>((set) => ({
   }),
   markMailRead: (id) => set((state) => ({ emails: state.emails.map((mail) => mail.id === id ? { ...mail, read: true } : mail) })),
   resolveEvent: (instanceId, choiceId) => set((state) => {
-    const next = syncCapacity(resolveEventState(state, instanceId, choiceId));
-    return next === state ? state : next;
+    const instance = state.events.find((event) => event.id === instanceId);
+    const event = instance ? eventById(instance.eventId) : undefined;
+    const choice = event?.choices.find((item) => item.id === choiceId);
+    let next = syncCapacity(resolveEventState(state, instanceId, choiceId));
+    if (next === state || !event || !choice) return state;
+    const stats = { ...next.stats };
+    if (isCrisisEvent(event)) stats.crises += 1;
+    if (choice.effects.some((effect) => effect.equity)) stats.investments += 1;
+    next = { ...next, stats };
+    if (isCrisisEvent(event)) next = addTimeline(next, 'crise', `Crise resolvida: ${event.title}`, `Decisão: ${choice.label}.`);
+    return checkAchievements(next, []);
   }),
   hire: (area) => set((state) => {
     if (!state.company || state.summary) return state;
@@ -361,16 +587,16 @@ export const useGame = create<GameState>((set) => ({
     if (state.cash < cost) return state;
     let team = addHeadcount(state.team, area, 1);
     if (team.unit === 1) team = { ...team, names: [...team.names, nextName(team)].slice(0, 8) };
-    const next = syncCapacity({ ...state, cash: state.cash - cost, team, morale: clamp(state.morale + 1, 0, 100) });
-    return pushLog(next, 'info', `Contratação em ${areaById(area).name}: +${Math.round(state.team.unit)} ${state.team.unit === 1 ? 'pessoa' : 'pessoas'} (−${money(cost)})`);
+    const next = syncCapacity({ ...state, cash: state.cash - cost, team, morale: clamp(state.morale + 1, 0, 100), stats: { ...state.stats, hires: state.stats.hires + 1 } });
+    return checkAchievements(pushLog(next, 'info', `Contratação em ${areaById(area).name}: +${Math.round(state.team.unit)} ${state.team.unit === 1 ? 'pessoa' : 'pessoas'} (−${money(cost)})`), []);
   }),
   dismiss: (area) => set((state) => {
     if (!state.company || state.summary || state.team.headcount[area] <= 0) return state;
     const cost = SEVERANCE_MONTHS * areaSalary(state.company, state.team, area, state.macro.index) * state.team.unit;
     let team = addHeadcount(state.team, area, -1);
     if (team.unit === 1) team = { ...team, names: team.names.slice(0, Math.max(1, team.names.length - 1)) };
-    const next = syncCapacity({ ...state, cash: state.cash - cost, team, morale: clamp(state.morale - 6, 0, 100) });
-    return pushLog(next, 'warning', `Demissão em ${areaById(area).name}: −${Math.round(state.team.unit)} ${state.team.unit === 1 ? 'pessoa' : 'pessoas'} (−${money(cost)})`);
+    const next = syncCapacity({ ...state, cash: state.cash - cost, team, morale: clamp(state.morale - 6, 0, 100), stats: { ...state.stats, dismissals: state.stats.dismissals + 1 } });
+    return checkAchievements(pushLog(next, 'warning', `Demissão em ${areaById(area).name}: −${Math.round(state.team.unit)} ${state.team.unit === 1 ? 'pessoa' : 'pessoas'} (−${money(cost)})`), []);
   }),
   setWageLevel: (level) => set((state) => {
     if (!state.company || state.summary || !Number.isFinite(level)) return state;
@@ -387,11 +613,40 @@ export const useGame = create<GameState>((set) => ({
     const lastStart = state.campaigns.reduce((latest, campaign) => Math.max(latest, campaign.startedDay), -CAMPAIGN_GAP_DAYS);
     if (state.day - lastStart < CAMPAIGN_GAP_DAYS) return state;
     const roll = rngNext(state.rng);
-    let next: GameData = { ...state, rng: roll.state, cash: state.cash - cost, campaigns: [...state.campaigns, { id, startedDay: state.day, endsDay: state.day + config.days }] };
+    let next: GameData = { ...state, rng: roll.state, cash: state.cash - cost, campaigns: [...state.campaigns, { id, startedDay: state.day, endsDay: state.day + config.days }], stats: { ...state.stats, campaigns: state.stats.campaigns + 1 } };
     if (id === 'influenciadores' && state.reputation < BACKLASH_REPUTATION && roll.value < BACKLASH_CHANCE) {
       next = { ...next, scheduled: [...next.scheduled, { id: next.scheduledId, dueDay: next.day + 3, chance: 1, effects: [{ reputation: -4 }, { mail: { sender: 'Marketing', subject: 'Reação negativa nas redes', body: 'A campanha com influenciadores não caiu bem. A marca fraca amplificou as críticas.' } }], followUp: null, origin: 'campanha' }], scheduledId: next.scheduledId + 1 };
     }
-    return pushLog(next, 'finance', `Campanha ${config.name} iniciada por ${config.days} dias (−${money(cost)})`);
+    return checkAchievements(pushLog(next, 'finance', `Campanha ${config.name} iniciada por ${config.days} dias (−${money(cost)})`), []);
   }),
   dismissNotice: (id) => set((state) => ({ notices: state.notices.filter((notice) => notice.id !== id) })),
+  openBranch: (regionId, mode) => set((state) => {
+    const company = state.company;
+    if (!company || state.summary || !canOpenBranches(state.phase)) return state;
+    const region = regionById(regionId);
+    if (!region || region.id === headquartersRegion(company.city).id || state.branches.some((branch) => branch.regionId === region.id)) return state;
+    const cost = branchOpenCost(company, region, mode);
+    if (state.cash < cost) return state;
+    let team = state.team;
+    const staff = branchStaff();
+    for (const area of areaIds) if (staff[area] > 0) team = addHeadcount(team, area, staff[area]);
+    if (team.unit === 1) {
+      const first = nextName(team);
+      team = { ...team, names: [...team.names, first].slice(0, 8) };
+      team = { ...team, names: [...team.names, nextName(team)].slice(0, 8) };
+    }
+    const branch: Branch = { id: state.branchId, regionId, mode, openedDay: state.day, level: 1 };
+    let next = syncCapacity({ ...state, cash: state.cash - cost, branches: [...state.branches, branch], branchId: state.branchId + 1, team });
+    next = addTimeline(next, 'filial', `Filial em ${region.name}`, `${mode === 'compra' ? 'Imóvel próprio' : 'Aluguel'} em ${region.city}.`);
+    return checkAchievements(pushLog(next, 'finance', `Filial aberta em ${region.name} (−${money(cost)})`), []);
+  }),
+  upgradeBranch: (id) => set((state) => {
+    const branch = state.branches.find((item) => item.id === id);
+    if (!state.company || state.summary || !branch || branch.level >= MAX_BRANCH_LEVEL) return state;
+    const cost = branchUpgradeCost(state.company, branch);
+    if (state.cash < cost) return state;
+    const branches = state.branches.map((item) => item.id === id ? { ...item, level: item.level + 1 } : item);
+    return syncCapacity(pushLog({ ...state, cash: state.cash - cost, branches }, 'info', `Capacidade da filial ampliada para o nível ${branch.level + 1} (−${money(cost)})`));
+  }),
+  closeDialog: (dialog) => set((state) => dialog === 'week' ? { weekReport: null } : dialog === 'board' ? { boardMeeting: null } : dialog === 'year' ? { yearReview: null } : { phaseCutscene: null }),
 }));

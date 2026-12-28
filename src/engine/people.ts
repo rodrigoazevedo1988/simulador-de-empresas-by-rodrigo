@@ -79,10 +79,16 @@ export type Staffing = {
   opsNeeded: number;
 };
 
-export function staffingFor(product: ProductState, team: TeamState, morale: number): Staffing {
+export function staffingFor(
+  product: ProductState,
+  team: TeamState,
+  morale: number,
+  branchLevels: number[] = [],
+): Staffing {
   const productivity = 0.72 + 0.35 * (clamp(morale, 0, 100) / 100);
   const opsNeeded =
-    team.base.operacoes * (1 + OPS_PER_CAPACITY_LEVEL * (product.capacityLevel - 1));
+    team.base.operacoes * (1 + OPS_PER_CAPACITY_LEVEL * (product.capacityLevel - 1)) +
+    branchLevels.reduce((total, level) => total + 1 + OPS_PER_CAPACITY_LEVEL * (level - 1), 0);
   const ratio = team.headcount.operacoes / opsNeeded;
   const delivery =
     clamp(0.55 + 0.45 * Math.min(1, ratio), 0.55, 1) + clamp((ratio - 1) * 0.3, 0, 0.15);

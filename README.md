@@ -30,7 +30,7 @@ bun run dev      # http://localhost:8080
 
 ## Como jogar
 
-1. **Novo jogo** - crie a própria empresa em seis etapas (identidade, setor, cidade, capital, dificuldade e objetivo) ou assuma um dos dez cenários reais.
+1. **Novo jogo** - crie a própria empresa em seis etapas (identidade, setor, cidade no mapa do Brasil, capital, dificuldade e objetivo) ou assuma um dos dez cenários reais.
 2. **Expediente** - das 08:00 às 18:00. Pause com a barra de espaço, acelere em 1x, 2x ou 3x, pule para o resumo ou encerre o dia.
 3. **Mesa** - clique na sua mesa para sentar e abrir o computador da empresa. O tempo fica pausado enquanto você trabalha.
 4. **Produto** - ajuste o preço com prévia de elasticidade, invista em qualidade, amplie a capacidade e troque de fornecedor.
@@ -38,27 +38,36 @@ bun run dev      # http://localhost:8080
 6. **Eventos** - chegam como avisos no escritório e no E-mail, com 2 a 4 escolhas, prévia de impacto e prazo. Crises pausam o relógio. "Pular até o próximo evento" avança os dias até a próxima decisão.
 7. **Equipe** - contrate e demita por área, ajuste o nível salarial e acompanhe moral, produtividade e risco de saída.
 8. **Marketing** - inicie campanhas pagas (redes, influenciadores, eventos e TV) para puxar reputação e demanda.
-9. **Resumo do dia** - vendas, gastos, caixa e fatos marcantes. A partida é salva automaticamente ao fim de cada dia.
-10. **Salvar e carregar** - o ícone de pasta abre o autosave, os três slots manuais e a exportação e importação em JSON.
+9. **Mercado** - ranking da região-sede com preço, qualidade e reputação de cada empresa, a sua participação e a cotação da empresa ao vivo.
+10. **Mapa** - explore as 20 regiões, compare demanda e concorrência e, a partir da fase PME, abra filiais (aluguel ou compra) e amplie as existentes.
+11. **História** - acompanhe as 22 conquistas, a linha do tempo da empresa e as estatísticas da jornada.
+12. **Fases e ciclos** - cresça da Garagem à Grande Empresa. Toda semana sai um relatório, todo trimestre há uma Reunião do Conselho e, no fim do ano, uma retrospectiva.
+13. **Resumo do dia** - vendas, gastos, caixa e fatos marcantes. A partida é salva automaticamente ao fim de cada dia.
+14. **Salvar e carregar** - o ícone de pasta abre o autosave, os três slots manuais e a exportação e importação em JSON.
 
 ## O que já existe
 
 - **Tela inicial e identidade visual** - tema escuro grafite e laranja, números em fonte monoespaçada, botões Novo jogo, Continuar e Carregar partida.
-- **Criação de empresa** - wizard de seis etapas com 4 setores, 4 cidades, 3 origens de capital, 3 dificuldades e 4 objetivos.
+- **Criação de empresa** - wizard de seis etapas com 4 setores, 4 cidades (escolhidas no mapa do Brasil), 3 origens de capital, 3 dificuldades e 4 objetivos.
 - **Cenários reais** - dez empresas públicas com escala própria de receita, equipe, caixa, dívida, capacidade e custos. São parâmetros de simulação, não uma cópia contábil das empresas.
 - **Relógio e ciclo diário** - expediente de 08:00 às 18:00 (1x dura cerca de 2,5 minutos), pausa, três velocidades e resumo do dia.
-- **Escritório vivo** - cena isométrica em SVG com zoom e pan, pessoas animadas e mesa clicável.
-- **Computador da mesa** - sete janelas (E-mail, Finanças, Produto, Equipe, Marketing, Mercado e Mapa) e log ao vivo. E-mail, Finanças, Produto, Equipe e Marketing têm interação; Mercado e Mapa são de leitura.
+- **Escritório vivo** - cena isométrica em SVG com zoom e pan, pessoas animadas, mesa clicável e visual que muda com a fase e com o setor (vitrine no Varejo, máquina na Indústria).
+- **Computador da mesa** - oito janelas (E-mail, Finanças, Produto, Equipe, Marketing, Mercado, Mapa e História), área de trabalho e log ao vivo. E-mail, Finanças, Produto, Equipe, Marketing e Mapa têm interação; Mercado e História são de leitura.
 - **Eventos** - catálogo de 60 eventos (gerais, por setor, macroeconômicos e em cadeia) com gatilho aleatório, sazonal, por condição ou em cadeia; escolhas com prévia de impacto, prazo e consequências atrasadas; notificações flutuantes no escritório.
 - **Equipe** - quatro áreas com efeito próprio na operação (desenvolvimento, comercial, operações e atendimento), contratar e demitir, nível salarial, moral com risco de saída e impacto na capacidade e na demanda.
 - **Marketing** - campanhas pagas e reputação dinâmica (0 a 100), com reflexo no escritório.
 - **Atmosfera reativa** - estados calmo, alerta e crise mudam luzes, borda da tela, ritmo das pessoas e avisos.
+- **Concorrência** - de 3 a 5 empresas rivais por partida, com personalidade (Tubarão, Tradicional, Startup Hype, Premium e Oportunista), entrada e saída do mercado, notícias por e-mail e ranking por região.
+- **Regiões e filiais** - 20 regiões (5 por cidade) com demanda, concorrência e presença dos rivais; filiais alugadas ou compradas, ampliáveis, liberadas na fase PME.
+- **Progressão** - quatro fases (Garagem, Startup, PME e Grande Empresa) com metas, cutscene, mudança visual do escritório, capacidade e limite de crédito por fase.
+- **Ciclos** - relatório semanal, Reunião do Conselho trimestral (no Hardcore, duas advertências seguidas demitem o CEO) e retrospectiva anual.
+- **Conquistas e história** - 22 conquistas, linha do tempo dos fatos marcantes e estatísticas da jornada.
 - **Produto e operações** - preço, P&D de qualidade, ampliação de capacidade, três fornecedores e alerta de demanda reprimida.
-- **Finanças** - caixa em tempo real, projeção do fechamento, histórico de sete dias, DRE mensal, empréstimos e estimativa de valuation.
-- **Motor econômico** - demanda B2B e B2C por atratividade (qualidade, reputação e preço), sazonalidade de fim de semana, variação intradiária, gargalo de capacidade e concorrência que cresce com o tempo.
-- **Saves** - autosave ao fim do dia e ao sair da página, três slots manuais e exportar/importar JSON.
+- **Finanças** - caixa em tempo real, projeção do fechamento, histórico de sete dias, DRE mensal e empréstimos. A cotação da empresa (valuation) fica na janela Mercado, com histórico de 30 dias.
+- **Motor econômico** - demanda B2B e B2C por atratividade (qualidade, reputação e preço), sazonalidade de fim de semana, variação intradiária, gargalo de capacidade e participação disputada com os rivais em cada região.
+- **Saves** - autosave ao fim do dia e ao sair da página, três slots manuais, exportar/importar JSON e migração automática das versões anteriores.
 
-Ainda sem efeito prático: o objetivo escolhido e o interruptor Falência permanente. Eles entram nas próximas ondas.
+Ainda sem efeito prático: o objetivo escolhido e o interruptor Falência permanente. Eles entram na próxima onda.
 
 ## Arquitetura
 
@@ -82,7 +91,7 @@ Princípios:
 
 ## Testes
 
-120 testes em 17 arquivos (`bun run test`) cobrem o motor econômico, o calendário, o PRNG, o ciclo diário, os dez cenários reais, a persistência (autosave, slots, migração e importação inválida), o motor de eventos, a equipe, o marketing e a interface do computador e da tela do escritório.
+143 testes em 20 arquivos (`bun run test`) cobrem o motor econômico, o calendário, o PRNG, o ciclo diário, os dez cenários reais, a persistência (autosave, slots, migração e importação inválida), o motor de eventos, a equipe, o marketing, os rivais, as filiais, as fases e os ciclos, e a interface do computador e da tela do escritório.
 
 O balanceamento tem testes próprios: um ano inteiro nos quatro setores verifica que, em Carreira, jogar passivamente não multiplica o caixa; em Hardcore, leva à falência; em Arcade, se sustenta; e que conduzir a empresa com cuidado faz o caixa crescer.
 
@@ -92,8 +101,11 @@ O balanceamento tem testes próprios: um ano inteiro nos quatro setores verifica
 - **Saves locais** - tudo fica no `localStorage` do navegador, com versão e validação. Não há nuvem nem conta no MVP.
 - **Carregar pausa a partida** - um save aberto no meio do expediente volta pausado, no mesmo minuto.
 - **Eventos com prazo** - todo evento expira em até cinco dias, ou no prazo do próprio evento. Ignorar tem consequência.
-- **Margem apertada** - a empresa começa com margem baixa e a concorrência cresce com o tempo. Em Carreira, jogar passivamente estagna; em Hardcore, leva à falência; em Arcade, sustenta.
-- **Cenários reais calibrados** - as despesas operacionais são dimensionadas para que a margem líquida comece em 15%. São parâmetros de simulação, não uma cópia contábil.
+- **Margem apertada** - a empresa começa com margem baixa e os rivais crescem com o tempo. Em Carreira, jogar passivamente estagna; em Hardcore, leva à falência; em Arcade, sustenta.
+- **Cenários reais calibrados** - as despesas operacionais são dimensionadas para que a margem líquida comece em 12%. São parâmetros de simulação, não uma cópia contábil.
+- **Rivais no lugar do índice** - a concorrência deixou de ser um número fixo: cada rival tem estratégia própria de preço, qualidade e marketing, entra e sai do mercado e aparece em notícias.
+- **Fases por metas** - Startup pede faturamento acumulado de R$ 100 mil; PME, 15 pessoas e lucro em três meses seguidos; Grande Empresa, R$ 10 milhões de receita anual. Cada fase tem capacidade e limite de crédito próprios.
+- **Filiais a partir da fase PME** - a expansão regional vem depois de consolidar a cidade-sede.
 
 ## Roadmap
 
@@ -103,8 +115,8 @@ O plano completo está em [roadmap.md](./roadmap.md).
 | --- | --- | --- |
 | 0 | Fundações: saves, calendário, PRNG e store | Concluída |
 | 1 | Fase 3: eventos, equipe, marketing, atmosfera e rebalanceamento | Concluída |
-| 2 | Fase 4: concorrência, mapa e progressão | Próxima |
-| 3 | Fase 5: falência, vitória e polimento | Planejada |
+| 2 | Fase 4: concorrência, mapa e progressão | Concluída |
+| 3 | Fase 5: falência, vitória e polimento | Próxima |
 
 Fora do MVP: contas e saves na nuvem, multiplayer online, executivos-carta, M&A, bolsa e IPO, bots com IA, novos setores e expansão internacional.
 

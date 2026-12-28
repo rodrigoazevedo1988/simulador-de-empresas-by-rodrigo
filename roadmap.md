@@ -36,13 +36,13 @@
 - [x] Rebalanceamento do loop central: em Carreira o jogo passivo estagna, em Hardcore leva à falência e em Arcade se sustenta (testes de um ano nos quatro setores).
 - [x] Macroeconomia dinâmica (Selic, inflação e câmbio) e concorrência crescente no lugar do índice fixo.
 
-## Onda 2 — Fase 4: concorrência, mapa e progressão — próxima
-- [ ] 3–5 bots com personalidade, notícias, e-mails e ranking.
-- [ ] Mapa interativo com heatmap de demanda, pins e filiais (aluguel ou compra).
-- [ ] Progressão de fases (Garagem → Startup → PME → Grande Empresa) com mudança visual.
-- [ ] Ciclos maiores: relatório semanal, Reunião do Conselho trimestral e retrospectiva anual.
-- [ ] Conquistas, linha do tempo e valuation ao vivo.
-- [ ] Cidade escolhida no mapa e visual distinto entre Varejo e Indústria.
+## Onda 2 — Fase 4: concorrência, mapa e progressão — concluída
+- [x] 3–5 bots com personalidade, notícias, e-mails e ranking.
+- [x] Mapa interativo com heatmap de demanda, pins e filiais (aluguel ou compra).
+- [x] Progressão de fases (Garagem → Startup → PME → Grande Empresa) com mudança visual.
+- [x] Ciclos maiores: relatório semanal, Reunião do Conselho trimestral e retrospectiva anual.
+- [x] Conquistas, linha do tempo e valuation ao vivo.
+- [x] Cidade escolhida no mapa e visual distinto entre Varejo e Indústria.
 
 ## Onda 3 — Fase 5: falência, vitória e polimento
 - [ ] Alerta amarelo → alerta vermelho → recuperação judicial → falência → autópsia.

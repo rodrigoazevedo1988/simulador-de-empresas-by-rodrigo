@@ -14,6 +14,9 @@ export type ProductState = {
 
 export type ProfileSales = { market: number; demand: number; sales: number };
 
+/** Resultado de uma região atendida (sede ou filial) em um período ou no dia. */
+export type RegionResult = { demand: number; sales: number; unmet: number };
+
 export type PeriodResult = {
   minute: number;
   sales: number;
@@ -24,6 +27,7 @@ export type PeriodResult = {
   unmet: number;
   b2b: ProfileSales;
   b2c: ProfileSales;
+  byRegion: Record<string, RegionResult>;
 };
 
 export type TodayEconomy = {
@@ -38,6 +42,7 @@ export type TodayEconomy = {
   b2cSales: number;
   b2bDemand: number;
   b2cDemand: number;
+  byRegion: Record<string, RegionResult>;
 };
 
 export function economyFor(sector: string, realCompanyId?: string) {
@@ -93,7 +98,7 @@ export function qualityFor(product: ProductState) {
   return Math.max(0, Math.min(100, product.quality + supplierFor(product.supplier).qualityModifier));
 }
 
-function investmentScale(company?: Company) {
+export function investmentScale(company?: Company) {
   const real = realCompanyById(company?.realCompanyId);
   return real ? Math.max(1, real.annualRevenue / 50_000_000) : 1;
 }
@@ -107,10 +112,10 @@ export function capacityUpgradeCost(product: ProductState, company?: Company) {
 }
 
 export function emptyToday(company: Company, product: ProductState, capacity = capacityFor(company.sector, product, company.realCompanyId)): TodayEconomy {
-  return { sales: 0, revenue: 0, variableCosts: 0, demand: 0, marketDemand: 0, unmet: 0, capacity, b2bSales: 0, b2cSales: 0, b2bDemand: 0, b2cDemand: 0 };
+  return { sales: 0, revenue: 0, variableCosts: 0, demand: 0, marketDemand: 0, unmet: 0, capacity, b2bSales: 0, b2cSales: 0, b2bDemand: 0, b2cDemand: 0, byRegion: {} };
 }
 
-function profileAttraction(profile: 'b2b' | 'b2c', company: Company, product: ProductState, reputation: number, qualityBonus = 0) {
+export function profileAttraction(profile: 'b2b' | 'b2c', company: Company, product: ProductState, reputation: number, qualityBonus = 0) {
   const config = economyFor(company.sector, company.realCompanyId);
   const quality = Math.max(0.1, qualityFor(product) + qualityBonus) / 70;
   const brand = Math.max(0.2, reputation / 50);
@@ -126,6 +131,12 @@ export function competitionIndex(company: Company, day: number) {
   return 1 + Math.min(0.8, rulesFor(company.difficulty).competition * (day - 1));
 }
 
+/** Região atendida pela empresa: a sede e cada filial. */
+export type ServedRegion = { id: string; demand: number; competition: number; tax: number };
+/** Força dos concorrentes numa região e num perfil de cliente. */
+export type Competitors = (regionId: string, profile: 'b2b' | 'b2c') => number;
+type RegionPeriod = { market: number; demand: number };
+
 function profilePeriod(profile: 'b2b' | 'b2c', input: SimulationInput) {
   const { company, product, reputation, day, fromMinute, toMinute } = input;
   const config = economyFor(company.sector, company.realCompanyId);
@@ -139,11 +150,21 @@ function profilePeriod(profile: 'b2b' | 'b2c', input: SimulationInput) {
   const intraday = 0.86 + ((hour - 8) % 4) * 0.08;
   const duration = Math.max(0, toMinute - fromMinute) / (END - START);
   const noise = 0.94 + (((day * 11 + hour * 7) % 7) / 50);
-  const market = config.baseDemand * city.market * profileShare * cityProfile * seasonality * macro * duration * intraday * noise * rulesFor(company.difficulty).demandMultiplier * (input.demandMultiplier ?? 1);
+  const base = config.baseDemand * city.market * profileShare * cityProfile * seasonality * macro * duration * intraday * noise * rulesFor(company.difficulty).demandMultiplier * (input.demandMultiplier ?? 1);
   const attraction = profileAttraction(profile, company, product, reputation, input.qualityBonus ?? 0);
-  const competitor = (profile === 'b2b' ? 1.4 : 1.2) * competitionIndex(company, day);
-  const demand = market * (attraction / (attraction + competitor));
-  return { market, demand, sales: 0 };
+  const regions = input.regions ?? [{ id: 'sede', demand: 1, competition: 1, tax: 1 }];
+  const competitors = input.competitors ?? ((_regionId: string, item: 'b2b' | 'b2c') => (item === 'b2b' ? 1.4 : 1.2) * competitionIndex(company, day));
+  let market = 0;
+  let demand = 0;
+  const byRegion: Record<string, RegionPeriod> = {};
+  for (const region of regions) {
+    const regionMarket = base * region.demand;
+    const regionDemand = regionMarket * (attraction / (attraction + competitors(region.id, profile)));
+    byRegion[region.id] = { market: regionMarket, demand: regionDemand };
+    market += regionMarket;
+    demand += regionDemand;
+  }
+  return { market, demand, sales: 0, byRegion };
 }
 
 export type SimulationInput = {
@@ -158,6 +179,10 @@ export type SimulationInput = {
   demandMultiplier?: number | undefined;
   costMultiplier?: number | undefined;
   qualityBonus?: number | undefined;
+  /** Regiões atendidas (sede e filiais). Sem lista, vale uma região neutra. */
+  regions?: ServedRegion[] | undefined;
+  /** Concorrentes por região e perfil. Sem função, vale o índice histórico. */
+  competitors?: Competitors | undefined;
 };
 
 export function simulatePeriod(input: SimulationInput): PeriodResult {
@@ -167,8 +192,31 @@ export function simulatePeriod(input: SimulationInput): PeriodResult {
   // Arredondamento sem viés: a fração da hora vem de dia e hora, então a média das vendas
   // acompanha a demanda mesmo quando ela é menor que meia unidade por hora.
   const jitter = (((input.day * 13 + Math.floor(input.fromMinute / 60) * 7) % 10) + 1) / 11;
-  const wanted = Math.max(0, Math.floor(demand + jitter));
+  const regionIds = Object.keys(b2b.byRegion);
+  const wantedByRegion: Record<string, number> = {};
+  let wanted = 0;
+  for (const id of regionIds) {
+    const value = Math.max(0, Math.floor(b2b.byRegion[id]!.demand + b2c.byRegion[id]!.demand + jitter));
+    wantedByRegion[id] = value;
+    wanted += value;
+  }
   const sales = Math.min(wanted, Math.max(0, input.remainingCapacity));
+  // As vendas de cada região seguem a proporção da demanda; o maior resto fecha a conta.
+  const byRegion: Record<string, RegionResult> = {};
+  const remainders: Array<{ id: string; fraction: number }> = [];
+  let allocated = 0;
+  for (const id of regionIds) {
+    const share = wanted > 0 ? (sales * wantedByRegion[id]!) / wanted : 0;
+    const whole = Math.floor(share);
+    byRegion[id] = { demand: b2b.byRegion[id]!.demand + b2c.byRegion[id]!.demand, sales: whole, unmet: 0 };
+    allocated += whole;
+    remainders.push({ id, fraction: share - whole });
+  }
+  remainders.sort((a, b) => b.fraction - a.fraction);
+  for (let index = 0; index < sales - allocated && index < remainders.length; index += 1) {
+    byRegion[remainders[index]!.id]!.sales += 1;
+  }
+  for (const id of regionIds) byRegion[id]!.unmet = Math.max(0, wantedByRegion[id]! - byRegion[id]!.sales);
   const b2bSales = demand > 0 ? Math.round(sales * (b2b.demand / demand)) : 0;
   b2b.sales = b2bSales;
   b2c.sales = sales - b2bSales;
@@ -182,17 +230,18 @@ export function simulatePeriod(input: SimulationInput): PeriodResult {
     unmet: Math.max(0, wanted - sales),
     b2b,
     b2c,
+    byRegion,
   };
 }
 
-export type DayOptions = { demandMultiplier?: number | undefined; costMultiplier?: number | undefined; qualityBonus?: number | undefined; capacity?: number | undefined };
+export type DayOptions = { demandMultiplier?: number | undefined; costMultiplier?: number | undefined; qualityBonus?: number | undefined; capacity?: number | undefined; regions?: ServedRegion[] | undefined; competitors?: Competitors | undefined };
 
 export function projectDay(company: Company, product: ProductState, reputation: number, day: number, options: DayOptions = {}) {
   const capacity = options.capacity ?? capacityFor(company.sector, product, company.realCompanyId);
   let remainingCapacity = capacity;
   const total = { sales: 0, revenue: 0, variableCosts: 0, demand: 0, marketDemand: 0, unmet: 0 };
   for (let from = START; from < END; from += 60) {
-    const result = simulatePeriod({ company, product, reputation, day, fromMinute: from, toMinute: Math.min(END, from + 60), remainingCapacity, demandMultiplier: options.demandMultiplier, costMultiplier: options.costMultiplier, qualityBonus: options.qualityBonus });
+    const result = simulatePeriod({ company, product, reputation, day, fromMinute: from, toMinute: Math.min(END, from + 60), remainingCapacity, demandMultiplier: options.demandMultiplier, costMultiplier: options.costMultiplier, qualityBonus: options.qualityBonus, regions: options.regions, competitors: options.competitors });
     remainingCapacity -= result.sales;
     total.sales += result.sales;
     total.revenue += result.revenue;

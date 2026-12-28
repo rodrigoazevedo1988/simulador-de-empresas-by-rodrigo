@@ -87,6 +87,7 @@ describe("Motor de eventos", () => {
       unmet: 0,
       cashAfter: 0,
       monthClose: null,
+      byRegion: {},
     };
     expect(monthlyRevenue({ ...state, history: [day, day, day] })).toBe(30000);
   });
