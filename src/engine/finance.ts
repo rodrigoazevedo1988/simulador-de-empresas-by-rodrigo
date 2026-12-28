@@ -1,6 +1,7 @@
 import type { Company } from '@/config/game';
 import { funding } from '@/config/game';
-import { SELIC, teamRoles } from '@/config/economy';
+import { MAX_DEBT, SELIC, teamRoles } from '@/config/economy';
+import { realCompanyById } from '@/config/realCompanies';
 import { cityFor, economyFor, rulesFor } from './economy';
 import type { TodayEconomy } from './economy';
 
@@ -36,22 +37,43 @@ export function makeLoan(id: string, amount: number, months: number, annualRate:
 }
 
 export function initialLoans(company: Company): Loan[] {
+  const real = realCompanyById(company.realCompanyId);
+  if (real) return [makeLoan(`real-${real.id}`, real.startingDebt, 60, SELIC + rulesFor(company.difficulty).interestSpread, 1)];
   if (company.funding !== 1) return [];
   return [makeLoan('funding-bank', 50000, 24, SELIC + rulesFor(company.difficulty).interestSpread, 1)];
 }
 
 export function payrollFor(company: Company) {
   const salary = cityFor(company.city).salary;
+  const real = realCompanyById(company.realCompanyId);
+  if (real) return Math.round(real.employees * salary * 0.85);
   return teamRoles.reduce((total, member) => total + salary * member.salaryMultiplier, 0);
+}
+
+export function rentFor(company: Company) {
+  const city = cityFor(company.city);
+  const real = realCompanyById(company.realCompanyId);
+  if (!real) return city.rent;
+  return Math.round(Math.max(city.rent, real.employees / 4 * city.rent * 0.08));
+}
+
+export function loanOptionsFor(company: Company): number[] {
+  const real = realCompanyById(company.realCompanyId);
+  if (!real) return [10000, 25000, 50000];
+  return [0.005, 0.01, 0.02].map((ratio) => Math.max(10000, Math.round(real.annualRevenue * ratio / 1000) * 1000));
+}
+
+export function debtLimitFor(company: Company) {
+  const real = realCompanyById(company.realCompanyId);
+  return real ? Math.round(real.annualRevenue * 0.35) : MAX_DEBT;
 }
 
 export function closeMonth(input: { company: Company; day: number; cash: number; loans: Loan[]; totals: MonthTotals }) {
   const { company, day, cash, loans, totals } = input;
-  const city = cityFor(company.city);
   const rules = rulesFor(company.difficulty);
   const payroll = payrollFor(company);
-  const rent = city.rent;
-  const utilities = economyFor(company.sector).utilities;
+  const rent = rentFor(company);
+  const utilities = economyFor(company.sector, company.realCompanyId).utilities;
   const taxes = Math.max(0, totals.revenue * rules.taxRate);
   const interest = loans.reduce((total, loan) => total + loan.remaining * loan.annualRate / 12, 0);
   const principal = loans.reduce((total, loan) => total + Math.min(loan.monthlyPrincipal, loan.remaining), 0);
@@ -72,9 +94,10 @@ export function companyValuation(input: { company: Company; history: Array<{ ope
   const average = results.length > 0 ? results.reduce((total, result) => total + result, 0) / results.length : input.today.revenue - input.today.variableCosts;
   const annualProfit = Math.max(0, average * 360);
   const reputationFactor = 0.75 + input.reputation / 200;
-  return Math.max(0, annualProfit * economyFor(input.company.sector).marketMultiple * reputationFactor - debtFor(input.loans));
+  return Math.max(0, annualProfit * economyFor(input.company.sector, input.company.realCompanyId).marketMultiple * reputationFactor - debtFor(input.loans));
 }
 
 export function fundingEquity(company: Company) {
+  if (company.realCompanyId) return 100;
   return (funding[company.funding] ?? funding[0])?.equity ?? 100;
 }

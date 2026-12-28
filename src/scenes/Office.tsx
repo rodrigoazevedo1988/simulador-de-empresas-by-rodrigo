@@ -2,7 +2,7 @@ import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
 import { Minus, Plus, RotateCcw } from 'lucide-react';
 import type { CSSProperties } from 'react';
 
-type Props = { sector?: string; name?: string; color?: string; paused?: boolean; interactive?: boolean; onDesk?: () => void };
+type Props = { sector?: string; name?: string; color?: string; paused?: boolean; interactive?: boolean; scale?: 'startup' | 'enterprise'; onDesk?: () => void };
 function Desk({ x, y, ceo = false }: { x: number; y: number; ceo?: boolean }) {
   return <g transform={`translate(${x} ${y})`}>
     <ellipse cx="10" cy="55" rx="71" ry="25" fill="var(--scene-shadow)" opacity=".35" />
@@ -31,7 +31,7 @@ function Person({ x, y, tone, walk, delay = 0 }: { x: number; y: number; tone: s
     <ellipse cx="0" cy="-47" rx="10" ry="12" fill="var(--scene-skin)"/><path d="M-10-45Q-14-66 2-61Q15-60 11-47L4-52-8-50Z" fill="var(--scene-hair)"/>
   </g></g>;
 }
-export function Office({ sector = 'tech', name = 'Sua próxima grande ideia', color = '#ea8955', paused = false, interactive = false, onDesk }: Props) {
+export function Office({ sector = 'tech', name = 'Sua próxima grande ideia', color = '#ea8955', paused = false, interactive = false, scale = 'startup', onDesk }: Props) {
   return <div className={`office-viewport ${paused ? 'office-paused' : ''}`} style={{ '--brand-color': color } as CSSProperties}>
     <TransformWrapper initialScale={1} minScale={.75} maxScale={1.8} centerOnInit wheel={{ step: .06 }} pinch={{ step: 5 }} doubleClick={{ disabled: true }} panning={{ excluded: ['desk-target'] }}>
       {({ zoomIn, zoomOut, resetTransform }) => <>
@@ -62,6 +62,7 @@ export function Office({ sector = 'tech', name = 'Sua próxima grande ideia', co
             <path d="M593 359 713 299 818 352 698 412Z" fill="var(--scene-rug)" stroke="var(--scene-rug-edge)"/>
             <g transform="translate(697 334)"><path d="M-53-16 0-42 58-13v34L5 48-53 18Z" fill="var(--scene-sofa)"/><path d="M-53-16v-24L0-67 58-39v26L5 14Z" fill="var(--scene-sofa-back)"/><path d="M-53-16 5 14 58-13M5 14v34" stroke="var(--scene-sofa-line)" strokeWidth="2"/></g>
             <g transform="translate(651 401)"><path d="M-25-5 4-20 39-3 9 13Z" fill="var(--scene-wood)"/><path d="M-25-5v22M39-3v22M9 13v20" stroke="var(--scene-metal)" strokeWidth="4"/><path d="M-2-12 16-3 5 3-12-5Z" fill="var(--scene-paper)"/></g>
+            {scale === 'enterprise' && <><Desk x={493} y={271}/><Person x={479} y={311} tone="var(--scene-shirt-sage)" delay={-2}/><Desk x={688} y={285}/><Person x={674} y={325} tone="var(--scene-shirt-purple)" delay={-4}/></>}
             <Desk x={340} y={338}/><Person x={326} y={378} tone="var(--scene-shirt-blue)" delay={1}/>
             <Desk x={458} y={397}/><Person x={443} y={440} tone="var(--scene-shirt-sage)" delay={2}/>
             <g transform="translate(287 445)"><path d="M-48-30 2-55 62-25v66L12 67-48 36Z" fill="var(--scene-shelf)"/><path d="M-48-8 12 22 62-3M-48 15 12 45 62 20M12-1v68" stroke="var(--scene-edge)" strokeWidth="4"/>

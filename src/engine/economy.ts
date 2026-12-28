@@ -1,6 +1,7 @@
 import type { Company } from '@/config/game';
 import { cities } from '@/config/game';
 import { difficultyRules, sectorEconomy, suppliers, type SupplierId } from '@/config/economy';
+import { realCompanyById } from '@/config/realCompanies';
 import { END, START } from './time';
 
 export type ProductState = {
@@ -39,8 +40,23 @@ export type TodayEconomy = {
   b2cDemand: number;
 };
 
-export function economyFor(sector: string) {
-  return sectorEconomy[sector] ?? sectorEconomy['tech']!;
+export function economyFor(sector: string, realCompanyId?: string) {
+  const base = sectorEconomy[sector] ?? sectorEconomy['tech']!;
+  const real = realCompanyById(realCompanyId);
+  if (!real) return base;
+  const dailyUnits = real.annualRevenue / 360 / real.referencePrice;
+  return {
+    ...base,
+    productName: real.productName,
+    unit: real.unit,
+    referencePrice: real.referencePrice,
+    unitCost: real.referencePrice * real.variableCostRatio,
+    quality: real.quality,
+    baseCapacity: Math.max(1, Math.round(dailyUnits * 1.25)),
+    baseDemand: Math.max(1, dailyUnits / 0.75),
+    b2bShare: real.b2bShare,
+    utilities: real.annualRevenue / 12 * 0.008,
+  };
 }
 
 export function supplierFor(id: SupplierId) {
@@ -55,39 +71,44 @@ export function cityFor(name: string) {
   return cities.find((city) => city.name === name) ?? cities[1]!;
 }
 
-export function createProduct(sector: string): ProductState {
-  const config = economyFor(sector);
+export function createProduct(sector: string, realCompanyId?: string): ProductState {
+  const config = economyFor(sector, realCompanyId);
   return { price: config.referencePrice, quality: config.quality, qualityLevel: 1, capacityLevel: 1, supplier: 'balanced' };
 }
 
-export function capacityFor(sector: string, product: ProductState) {
-  const config = economyFor(sector);
+export function capacityFor(sector: string, product: ProductState, realCompanyId?: string) {
+  const config = economyFor(sector, realCompanyId);
   const supplier = supplierFor(product.supplier);
   return Math.max(1, Math.round(config.baseCapacity * (1 + (product.capacityLevel - 1) * 0.25) * supplier.capacityMultiplier));
 }
 
 export function unitCostFor(company: Company, product: ProductState) {
-  return economyFor(company.sector).unitCost * supplierFor(product.supplier).costMultiplier * rulesFor(company.difficulty).costMultiplier;
+  return economyFor(company.sector, company.realCompanyId).unitCost * supplierFor(product.supplier).costMultiplier * rulesFor(company.difficulty).costMultiplier;
 }
 
 export function qualityFor(product: ProductState) {
   return Math.max(0, Math.min(100, product.quality + supplierFor(product.supplier).qualityModifier));
 }
 
-export function qualityUpgradeCost(product: ProductState) {
-  return 2200 * product.qualityLevel;
+function investmentScale(company?: Company) {
+  const real = realCompanyById(company?.realCompanyId);
+  return real ? Math.max(1, real.annualRevenue / 50_000_000) : 1;
 }
 
-export function capacityUpgradeCost(product: ProductState) {
-  return 2800 * product.capacityLevel;
+export function qualityUpgradeCost(product: ProductState, company?: Company) {
+  return Math.round(2200 * product.qualityLevel * investmentScale(company));
+}
+
+export function capacityUpgradeCost(product: ProductState, company?: Company) {
+  return Math.round(2800 * product.capacityLevel * investmentScale(company));
 }
 
 export function emptyToday(company: Company, product: ProductState): TodayEconomy {
-  return { sales: 0, revenue: 0, variableCosts: 0, demand: 0, marketDemand: 0, unmet: 0, capacity: capacityFor(company.sector, product), b2bSales: 0, b2cSales: 0, b2bDemand: 0, b2cDemand: 0 };
+  return { sales: 0, revenue: 0, variableCosts: 0, demand: 0, marketDemand: 0, unmet: 0, capacity: capacityFor(company.sector, product, company.realCompanyId), b2bSales: 0, b2cSales: 0, b2bDemand: 0, b2cDemand: 0 };
 }
 
 function profileAttraction(profile: 'b2b' | 'b2c', company: Company, product: ProductState, reputation: number) {
-  const config = economyFor(company.sector);
+  const config = economyFor(company.sector, company.realCompanyId);
   const quality = qualityFor(product) / 70;
   const brand = Math.max(0.2, reputation / 50);
   const priceRatio = Math.max(0.2, product.price / config.referencePrice);
@@ -99,7 +120,7 @@ function profileAttraction(profile: 'b2b' | 'b2c', company: Company, product: Pr
 
 function profilePeriod(profile: 'b2b' | 'b2c', input: SimulationInput) {
   const { company, product, reputation, day, fromMinute, toMinute } = input;
-  const config = economyFor(company.sector);
+  const config = economyFor(company.sector, company.realCompanyId);
   const city = cityFor(company.city);
   const profileShare = profile === 'b2b' ? config.b2bShare : 1 - config.b2bShare;
   const cityProfile = profile === 'b2b' ? city.b2b : city.b2c;
@@ -150,7 +171,7 @@ export function simulatePeriod(input: SimulationInput): PeriodResult {
 }
 
 export function projectDay(company: Company, product: ProductState, reputation: number, day: number) {
-  let remainingCapacity = capacityFor(company.sector, product);
+  let remainingCapacity = capacityFor(company.sector, product, company.realCompanyId);
   const total = { sales: 0, revenue: 0, variableCosts: 0, demand: 0, marketDemand: 0, unmet: 0 };
   for (let from = START; from < END; from += 60) {
     const result = simulatePeriod({ company, product, reputation, day, fromMinute: from, toMinute: Math.min(END, from + 60), remainingCapacity });
@@ -162,5 +183,5 @@ export function projectDay(company: Company, product: ProductState, reputation: 
     total.marketDemand += result.marketDemand;
     total.unmet += result.unmet;
   }
-  return { ...total, operatingResult: total.revenue - total.variableCosts, capacity: capacityFor(company.sector, product) };
+  return { ...total, operatingResult: total.revenue - total.variableCosts, capacity: capacityFor(company.sector, product, company.realCompanyId) };
 }

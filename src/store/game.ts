@@ -1,9 +1,10 @@
 import { create } from 'zustand';
 import { type Company, funding, money } from '@/config/game';
-import { MAX_DEBT, SELIC, loanAmounts } from '@/config/economy';
+import { SELIC } from '@/config/economy';
+import { realCompanyById } from '@/config/realCompanies';
 import { START, END, tick, endDay, type Speed } from '@/engine/time';
 import { capacityFor, capacityUpgradeCost, createProduct, economyFor, emptyToday, qualityUpgradeCost, simulatePeriod, type ProductState, type TodayEconomy } from '@/engine/economy';
-import { closeMonth, debtFor, fundingEquity, initialLoans, makeLoan, type Loan, type MonthStatement, type MonthTotals } from '@/engine/finance';
+import { closeMonth, debtFor, debtLimitFor, fundingEquity, initialLoans, loanOptionsFor, makeLoan, type Loan, type MonthStatement, type MonthTotals } from '@/engine/finance';
 
 export type LogEntry = { id: number; day: number; minute: number; kind: 'sale' | 'warning' | 'info' | 'finance'; text: string };
 export type MailMessage = { id: number; day: number; minute: number; sender: string; subject: string; body: string; kind: 'info' | 'warning' | 'finance'; read: boolean };
@@ -79,7 +80,7 @@ function simulateTo(state: GameState, target: number): SimulationResult {
   let logId = state.logId;
   let emails = state.emails;
   let mailId = state.mailId;
-  const config = economyFor(company.sector);
+  const config = economyFor(company.sector, company.realCompanyId);
 
   while (minute < target) {
     const periodStart = Math.floor(minute / 60) * 60;
@@ -184,12 +185,13 @@ export const useGame = create<GameState>((set) => ({
   emails: [],
   mailId: 1,
   start: (company) => {
-    const product = createProduct(company.sector);
+    const real = realCompanyById(company.realCompanyId);
+    const product = createProduct(company.sector, company.realCompanyId);
     const source = funding[company.funding] ?? funding[0]!;
     const loans = initialLoans(company);
     set({
-      company, day: 1, minute: START, speed: 1, cash: source.amount, summary: false,
-      product, reputation: 50, morale: 80, equity: fundingEquity(company), loans,
+      company, day: 1, minute: START, speed: 1, cash: real?.startingCash ?? source.amount, summary: false,
+      product, reputation: real?.reputation ?? 50, morale: 80, equity: fundingEquity(company), loans,
       today: emptyToday(company, product), month: { revenue: 0, variableCosts: 0 }, history: [], lastDay: null, lastStatement: null,
       logs: [{ id: 1, day: 1, minute: START, kind: 'info' as const, text: `Expediente iniciado em ${company.city}` }], logId: 2,
       emails: [initialMail(company)], mailId: 2,
@@ -213,33 +215,33 @@ export const useGame = create<GameState>((set) => ({
   }),
   setPrice: (price) => set((state) => {
     if (!state.company || state.summary || !Number.isFinite(price)) return state;
-    const reference = economyFor(state.company.sector).referencePrice;
+    const reference = economyFor(state.company.sector, state.company.realCompanyId).referencePrice;
     const value = Math.round(Math.min(reference * 2.5, Math.max(reference * 0.4, price)));
     if (value === state.product.price) return state;
     return { product: { ...state.product, price: value }, logs: [{ id: state.logId, day: state.day, minute: state.minute, kind: 'info' as const, text: `Preço ajustado para ${money(value)}` }, ...state.logs].slice(0, 80), logId: state.logId + 1 };
   }),
   improveQuality: () => set((state) => {
     if (!state.company || state.summary || state.product.quality >= 95) return state;
-    const cost = qualityUpgradeCost(state.product);
+    const cost = qualityUpgradeCost(state.product, state.company);
     if (state.cash < cost) return state;
     const product = { ...state.product, quality: Math.min(95, state.product.quality + 5), qualityLevel: state.product.qualityLevel + 1 };
     return { cash: state.cash - cost, product, logs: [{ id: state.logId, day: state.day, minute: state.minute, kind: 'info' as const, text: `P&D concluído: qualidade +5 (−${money(cost)})` }, ...state.logs].slice(0, 80), logId: state.logId + 1 };
   }),
   upgradeCapacity: () => set((state) => {
     if (!state.company || state.summary || state.product.capacityLevel >= 6) return state;
-    const cost = capacityUpgradeCost(state.product);
+    const cost = capacityUpgradeCost(state.product, state.company);
     if (state.cash < cost) return state;
     const product = { ...state.product, capacityLevel: state.product.capacityLevel + 1 };
-    return { cash: state.cash - cost, product, today: { ...state.today, capacity: capacityFor(state.company.sector, product) }, logs: [{ id: state.logId, day: state.day, minute: state.minute, kind: 'info' as const, text: `Capacidade ampliada para ${capacityFor(state.company.sector, product)} ${economyFor(state.company.sector).unit}/dia (−${money(cost)})` }, ...state.logs].slice(0, 80), logId: state.logId + 1 };
+    return { cash: state.cash - cost, product, today: { ...state.today, capacity: capacityFor(state.company.sector, product, state.company.realCompanyId) }, logs: [{ id: state.logId, day: state.day, minute: state.minute, kind: 'info' as const, text: `Capacidade ampliada para ${capacityFor(state.company.sector, product, state.company.realCompanyId)} ${economyFor(state.company.sector, state.company.realCompanyId).unit}/dia (−${money(cost)})` }, ...state.logs].slice(0, 80), logId: state.logId + 1 };
   }),
   setSupplier: (supplier) => set((state) => {
     if (!state.company || state.summary || supplier === state.product.supplier) return state;
     const product = { ...state.product, supplier };
-    return { product, today: { ...state.today, capacity: capacityFor(state.company.sector, product) }, logs: [{ id: state.logId, day: state.day, minute: state.minute, kind: 'info' as const, text: 'Fornecedor atualizado no Produto' }, ...state.logs].slice(0, 80), logId: state.logId + 1 };
+    return { product, today: { ...state.today, capacity: capacityFor(state.company.sector, product, state.company.realCompanyId) }, logs: [{ id: state.logId, day: state.day, minute: state.minute, kind: 'info' as const, text: 'Fornecedor atualizado no Produto' }, ...state.logs].slice(0, 80), logId: state.logId + 1 };
   }),
   takeLoan: (amount) => set((state) => {
-    if (!state.company || state.summary || !loanAmounts.includes(amount as (typeof loanAmounts)[number])) return state;
-    if (debtFor(state.loans) + amount > MAX_DEBT) return state;
+    if (!state.company || state.summary || !loanOptionsFor(state.company).includes(amount)) return state;
+    if (debtFor(state.loans) + amount > debtLimitFor(state.company)) return state;
     const rate = SELIC + (state.company.difficulty === 'Hardcore' ? 0.055 : state.company.difficulty === 'Arcade' ? 0.03 : 0.04);
     const loan = makeLoan(`loan-${state.day}-${state.loans.length + 1}`, amount, 12, rate, state.day);
     const loans = [...state.loans, loan];

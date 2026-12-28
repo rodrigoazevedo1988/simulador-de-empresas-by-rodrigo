@@ -1,32 +1,86 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Check, Building2, MapPin, Wallet, SlidersHorizontal, Flag, Fingerprint } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, BarChart3, Building2, Check, Database, Flag, Fingerprint, MapPin, SlidersHorizontal, Wallet } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
 import { defaultCompany, sectors, cities, funding, money, type Company } from '@/config/game';
+import { compactMoney, companyFromReal, realCompanies, realCompanyById, type RealCompany } from '@/config/realCompanies';
 import { useGame } from '@/store/game';
-const steps = ['Identidade', 'Setor', 'Cidade', 'Capital', 'Dificuldade', 'Objetivo'];
-const icons = [Fingerprint, Building2, MapPin, Wallet, SlidersHorizontal, Flag];
+
+const customSteps = ['Identidade', 'Setor', 'Cidade', 'Capital', 'Dificuldade', 'Objetivo'];
+const realSteps = ['Companhia', 'Cenário', 'Dificuldade', 'Objetivo'];
+const customIcons = [Fingerprint, Building2, MapPin, Wallet, SlidersHorizontal, Flag];
+const realIcons = [Building2, BarChart3, SlidersHorizontal, Flag];
+const goals = [
+  ['Crescimento de escala', 'Da garagem a uma grande empresa.'],
+  ['Sobrevivência', 'Resista e transforme crises em oportunidades.'],
+  ['Domínio de mercado', 'Conquiste seu lugar entre os concorrentes.'],
+  ['Otimização e eficiência', 'Faça mais com cada recurso.'],
+];
+
 export function NewGame({ open, onClose, onStart }: { open: boolean; onClose: () => void; onStart: () => void }) {
+  const [mode, setMode] = useState<'custom' | 'real'>('custom');
   const [step, setStep] = useState(0);
   const [company, setCompany] = useState<Company>({ ...defaultCompany });
-  const update = (patch: Partial<Company>) => setCompany((c) => ({ ...c, ...patch }));
-  const Icon = icons[step] ?? Fingerprint;
   const start = useGame((s) => s.start);
-  useEffect(() => { if (open) { setStep(0); setCompany({ ...defaultCompany }); } }, [open]);
-  return <Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}><DialogContent className="wizard-dialog">
-    <div className="eyebrow">SEU PRIMEIRO CAPÍTULO</div><DialogTitle className="wizard-title">Uma grande empresa começa com você.</DialogTitle><DialogDescription>Defina as bases do seu negócio. Cada escolha conta.</DialogDescription>
-    <div className="wizard-steps">{steps.map((label, i) => <div key={label} className={i === step ? 'current' : i < step ? 'complete' : ''}><span>{i < step ? <Check size={12}/> : i + 1}</span><small>{label}</small></div>)}</div>
-    <AnimatePresence mode="wait"><motion.div key={step} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={{ duration: .15 }} className="wizard-body">
+  const steps = mode === 'real' ? realSteps : customSteps;
+  const icons = mode === 'real' ? realIcons : customIcons;
+  const Icon = icons[step] ?? Fingerprint;
+  const selectedReal = realCompanyById(company.realCompanyId) ?? realCompanies[0]!;
+  const update = (patch: Partial<Company>) => setCompany((current) => ({ ...current, ...patch }));
+
+  useEffect(() => {
+    if (open) {
+      setMode('custom');
+      setStep(0);
+      setCompany({ ...defaultCompany });
+    }
+  }, [open]);
+
+  const changeMode = (nextMode: 'custom' | 'real') => {
+    if (nextMode === mode) return;
+    setMode(nextMode);
+    setStep(0);
+    setCompany(nextMode === 'real' ? companyFromReal(realCompanies[0]!) : { ...defaultCompany });
+  };
+
+  const selectReal = (scenario: RealCompany) => {
+    setCompany({ ...companyFromReal(scenario), difficulty: company.difficulty, goal: company.goal, autoPause: company.autoPause, macro: company.macro, permanentFailure: company.permanentFailure });
+  };
+
+  const difficultyBody = <>
+    <div className="difficulty-row">{['Arcade', 'Carreira', 'Hardcore'].map((difficulty) => <button className={`choice-card ${company.difficulty === difficulty ? 'selected' : ''}`} key={difficulty} aria-pressed={company.difficulty === difficulty} onClick={() => update({ difficulty })}><strong>{difficulty}</strong><span>{difficulty === 'Arcade' ? 'Leve e descomplicado' : difficulty === 'Carreira' ? 'Realista e acessível' : 'Cada decisão pesa'}</span></button>)}</div>
+    <div className="rule-row"><label htmlFor="auto-pause">Pausa automática em crises</label><Switch id="auto-pause" checked={company.autoPause} onCheckedChange={(value) => update({ autoPause: value })}/></div>
+    <div className="rule-row"><label htmlFor="macro">Macroeconomia dinâmica</label><Switch id="macro" checked={company.macro} onCheckedChange={(value) => update({ macro: value })}/></div>
+    <div className="rule-row"><label htmlFor="failure">Falência permanente</label><Switch id="failure" checked={company.permanentFailure} onCheckedChange={(value) => update({ permanentFailure: value })}/></div>
+    <p className="fineprint">Preferências da campanha. Os sistemas de crises e falência entram nas próximas fases.</p>
+  </>;
+
+  const goalBody = <>
+    <div className="choice-grid">{goals.map(([goal, detail]) => <button key={goal} className={`choice-card ${company.goal === goal ? 'selected' : ''}`} aria-pressed={company.goal === goal} onClick={() => update({ goal: goal ?? '' })}><Flag size={21}/><strong>{goal}</strong><span>{detail}</span></button>)}</div>
+    <div className="company-preview"><span style={{ color: company.color }}>{company.symbol}</span><div><strong>{company.name}</strong><small>{company.city} · {company.difficulty} · {mode === 'real' ? `${compactMoney(selectedReal.annualRevenue)}/ano` : money(funding[company.funding]?.amount ?? 50000)}</small></div></div>
+  </>;
+
+  return <Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}><DialogContent className={`wizard-dialog ${mode === 'real' ? 'real-wizard' : ''}`}>
+    <div className="eyebrow">SEU PRIMEIRO CAPÍTULO</div>
+    <DialogTitle className="wizard-title">{mode === 'real' ? 'Assuma uma empresa que já existe.' : 'Uma grande empresa começa com você.'}</DialogTitle>
+    <DialogDescription>{mode === 'real' ? 'Escolha uma companhia real e conduza uma operação dimensionada a partir de dados públicos.' : 'Defina as bases do seu negócio. Cada escolha conta.'}</DialogDescription>
+    <div className="game-mode-switch" role="group" aria-label="Tipo de partida"><button className={mode === 'custom' ? 'active' : ''} aria-pressed={mode === 'custom'} onClick={() => changeMode('custom')}><Fingerprint size={15}/>Fundar empresa</button><button className={mode === 'real' ? 'active' : ''} aria-pressed={mode === 'real'} onClick={() => changeMode('real')}><Database size={15}/>Assumir empresa real</button></div>
+    <div className="wizard-steps">{steps.map((label, index) => <div key={label} className={index === step ? 'current' : index < step ? 'complete' : ''}><span>{index < step ? <Check size={12}/> : index + 1}</span><small>{label}</small></div>)}</div>
+    <AnimatePresence mode="wait"><motion.div key={`${mode}-${step}`} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={{ duration: .15 }} className="wizard-body">
       <h3><Icon size={20}/>{steps[step]}</h3>
-      {step === 0 && <div className="identity-fields"><label>Nome da empresa<Input maxLength={28} autoFocus value={company.name} onChange={(e) => update({ name: e.target.value })} placeholder="Como sua empresa vai se chamar?" /></label><label>Slogan <small>opcional</small><Input maxLength={70} value={company.slogan} onChange={(e) => update({ slogan: e.target.value })} placeholder="Uma ideia que merece existir." /></label><div className="identity-bottom"><div><label>Cor da marca</label><div className="swatches">{['#ea8955', '#8da88a', '#7ba5c1', '#b296ce', '#d4b46f'].map((color) => <button key={color} aria-label={`Cor ${color}`} aria-pressed={company.color === color} style={{ background: color }} onClick={() => update({ color })}>{company.color === color && <Check size={17}/>}</button>)}</div></div><div><label>Símbolo</label><div className="symbols">{['◈', '✳', '↗', '▥'].map((symbol) => <button key={symbol} aria-label={`Símbolo ${symbol}`} aria-pressed={company.symbol === symbol} onClick={() => update({ symbol })}>{symbol}</button>)}</div></div></div></div>}
-      {step === 1 && <div className="choice-grid">{sectors.map((s) => <button key={s.id} className={`choice-card ${company.sector === s.id ? 'selected' : ''}`} onClick={() => update({ sector: s.id })} aria-pressed={company.sector === s.id}><span className="sector-icon">{s.icon}</span><strong>{s.name}</strong><span>{s.detail}</span><small>Dificuldade {s.difficulty.toLowerCase()}</small></button>)}</div>}
-      {step === 2 && <div className="choice-grid">{cities.map((city) => <button key={city.name} className={`choice-card ${company.city === city.name ? 'selected' : ''}`} onClick={() => update({ city: city.name })} aria-pressed={company.city === city.name}><MapPin size={23}/><strong>{city.name}</strong><span>{city.detail}</span><small>Aluguel de referência: {money(city.rent)}/mês</small></button>)}</div>}
-      {step === 3 && <div className="choice-list">{funding.map((f, i) => <button key={f.name} className={`choice-card ${company.funding === i ? 'selected' : ''}`} onClick={() => update({ funding: i })} aria-pressed={company.funding === i}><div><strong>{f.name}</strong><span>{f.detail}</span></div><b>{money(f.amount)}</b></button>)}<p className="fineprint">O empréstimo tem juros e parcelas mensais. O investidor-anjo recebe 20% de participação.</p></div>}
-      {step === 4 && <><div className="difficulty-row">{['Arcade', 'Carreira', 'Hardcore'].map((d) => <button className={`choice-card ${company.difficulty === d ? 'selected' : ''}`} key={d} aria-pressed={company.difficulty === d} onClick={() => update({ difficulty: d })}><strong>{d}</strong><span>{d === 'Arcade' ? 'Leve e descomplicado' : d === 'Carreira' ? 'Realista e acessível' : 'Cada decisão pesa'}</span></button>)}</div><div className="rule-row"><label htmlFor="auto-pause">Pausa automática em crises</label><Switch id="auto-pause" checked={company.autoPause} onCheckedChange={(v) => update({ autoPause: v })}/></div><div className="rule-row"><label htmlFor="macro">Macroeconomia dinâmica</label><Switch id="macro" checked={company.macro} onCheckedChange={(v) => update({ macro: v })}/></div><div className="rule-row"><label htmlFor="failure">Falência permanente</label><Switch id="failure" checked={company.permanentFailure} onCheckedChange={(v) => update({ permanentFailure: v })}/></div><p className="fineprint">Preferências da campanha. Os sistemas de crises e falência entram nas próximas fases.</p></>}
-      {step === 5 && <><div className="choice-grid">{[['Crescimento de escala', 'Da garagem a uma grande empresa.'], ['Sobrevivência', 'Resista e transforme crises em oportunidades.'], ['Domínio de mercado', 'Conquiste seu lugar entre os concorrentes.'], ['Otimização e eficiência', 'Faça mais com cada recurso.']].map(([goal, detail]) => <button key={goal} className={`choice-card ${company.goal === goal ? 'selected' : ''}`} aria-pressed={company.goal === goal} onClick={() => update({ goal: goal ?? '' })}><Flag size={21}/><strong>{goal}</strong><span>{detail}</span></button>)}</div><div className="company-preview"><span style={{ color: company.color }}>{company.symbol}</span><div><strong>{company.name}</strong><small>{company.city} · {company.difficulty} · {money(funding[company.funding]?.amount ?? 50000)}</small></div></div></>}
+      {mode === 'real' && step === 0 && <><p className="wizard-section-copy">De bancos a indústria, escolha o tamanho do desafio que você quer administrar.</p><div className="real-company-grid">{realCompanies.map((scenario) => <button key={scenario.id} className={`real-company-card ${company.realCompanyId === scenario.id ? 'selected' : ''}`} aria-pressed={company.realCompanyId === scenario.id} onClick={() => selectReal(scenario)}><span className="real-company-symbol" style={{ color: scenario.color }}>{scenario.symbol}</span><strong>{scenario.name}</strong><small>{scenario.niche}</small><span>{compactMoney(scenario.annualRevenue)}/ano{scenario.revenueEstimated ? ' · aprox.' : ''}</span></button>)}</div><p className="fineprint">Nomes e dados pertencem às respectivas companhias. Este é um cenário de simulação, sem vínculo ou reprodução oficial da gestão.</p></>}
+      {mode === 'real' && step === 1 && <div className="real-scenario"><div className="real-scenario-hero"><span className="real-company-symbol" style={{ color: selectedReal.color }}>{selectedReal.symbol}</span><div><strong>{selectedReal.legalName}</strong><small>{selectedReal.niche} · {selectedReal.city}</small></div><span className="real-scale-badge">{selectedReal.scaleLabel}</span></div><p className="real-description">{selectedReal.description}</p><div className="real-metrics"><div><small>RECEITA-BASE</small><strong>{selectedReal.revenueLabel}</strong></div><div><small>DIMENSÃO DA EQUIPE</small><strong>{selectedReal.employees.toLocaleString('pt-BR')}</strong><span>{selectedReal.employeeScope}</span></div><div><small>CAIXA INICIAL SIMULADO</small><strong>{compactMoney(selectedReal.startingCash)}</strong><span>Dívida inicial: {compactMoney(selectedReal.startingDebt)}</span></div></div><div className="real-public-metric"><BarChart3 size={18}/><span>{selectedReal.publicMetric}</span></div><div className="real-sources"><small>FONTES PÚBLICAS E REFERÊNCIAS</small>{selectedReal.sources.map((source) => <a key={source.url} href={source.url} target="_blank" rel="noreferrer">{source.label}<ArrowUpRight size={13}/></a>)}</div><p className="fineprint">{selectedReal.revenueEstimated ? 'Valores marcados como aproximados usam conversão de moeda ou parâmetros estimados para o jogo. ' : ''}O caixa, a dívida, os custos e a demanda diária são parâmetros de simulação, não uma cópia contábil da empresa.</p></div>}
+      {mode === 'real' && step === 2 && difficultyBody}
+      {mode === 'real' && step === 3 && goalBody}
+      {mode === 'custom' && step === 0 && <div className="identity-fields"><label>Nome da empresa<Input maxLength={28} autoFocus value={company.name} onChange={(event) => update({ name: event.target.value })} placeholder="Como sua empresa vai se chamar?" /></label><label>Slogan <small>opcional</small><Input maxLength={70} value={company.slogan} onChange={(event) => update({ slogan: event.target.value })} placeholder="Uma ideia que merece existir." /></label><div className="identity-bottom"><div><label>Cor da marca</label><div className="swatches">{['#ea8955', '#8da88a', '#7ba5c1', '#b296ce', '#d4b46f'].map((color) => <button key={color} aria-label={`Cor ${color}`} aria-pressed={company.color === color} style={{ background: color }} onClick={() => update({ color })}>{company.color === color && <Check size={17}/>}</button>)}</div></div><div><label>Símbolo</label><div className="symbols">{['◈', '✳', '↗', '▥'].map((symbol) => <button key={symbol} aria-label={`Símbolo ${symbol}`} aria-pressed={company.symbol === symbol} onClick={() => update({ symbol })}>{symbol}</button>)}</div></div></div></div>}
+      {mode === 'custom' && step === 1 && <div className="choice-grid">{sectors.map((sector) => <button key={sector.id} className={`choice-card ${company.sector === sector.id ? 'selected' : ''}`} onClick={() => update({ sector: sector.id })} aria-pressed={company.sector === sector.id}><span className="sector-icon">{sector.icon}</span><strong>{sector.name}</strong><span>{sector.detail}</span><small>Dificuldade {sector.difficulty.toLowerCase()}</small></button>)}</div>}
+      {mode === 'custom' && step === 2 && <div className="choice-grid">{cities.map((city) => <button key={city.name} className={`choice-card ${company.city === city.name ? 'selected' : ''}`} onClick={() => update({ city: city.name })} aria-pressed={company.city === city.name}><MapPin size={23}/><strong>{city.name}</strong><span>{city.detail}</span><small>Aluguel de referência: {money(city.rent)}/mês</small></button>)}</div>}
+      {mode === 'custom' && step === 3 && <div className="choice-list">{funding.map((source, index) => <button key={source.name} className={`choice-card ${company.funding === index ? 'selected' : ''}`} onClick={() => update({ funding: index })} aria-pressed={company.funding === index}><div><strong>{source.name}</strong><span>{source.detail}</span></div><b>{money(source.amount)}</b></button>)}<p className="fineprint">O empréstimo tem juros e parcelas mensais. O investidor-anjo recebe 20% de participação.</p></div>}
+      {mode === 'custom' && step === 4 && difficultyBody}
+      {mode === 'custom' && step === 5 && goalBody}
     </motion.div></AnimatePresence>
-    <div className="wizard-footer"><button className="quiet-button" onClick={() => step === 0 ? onClose() : setStep(step - 1)}><ArrowLeft size={16}/>{step === 0 ? 'Cancelar' : 'Voltar'}</button><span>ETAPA {step + 1} DE 6</span><button className="primary-button" disabled={step === 0 && !company.name.trim()} onClick={() => { if (step < 5) setStep(step + 1); else { start({ ...company, name: company.name.trim() }); onStart(); onClose(); } }}>{step === 5 ? 'Abrir minha empresa' : 'Continuar'}<ArrowRight size={17}/></button></div>
+    <div className="wizard-footer"><button className="quiet-button" onClick={() => step === 0 ? onClose() : setStep(step - 1)}><ArrowLeft size={16}/>{step === 0 ? 'Cancelar' : 'Voltar'}</button><span>ETAPA {step + 1} DE {steps.length}</span><button className="primary-button" disabled={mode === 'custom' && step === 0 && !company.name.trim()} onClick={() => { if (step < steps.length - 1) setStep(step + 1); else { start({ ...company, name: company.name.trim() }); onStart(); onClose(); } }}>{step === steps.length - 1 ? mode === 'real' ? 'Assumir esta empresa' : 'Abrir minha empresa' : 'Continuar'}<ArrowRight size={17}/></button></div>
   </DialogContent></Dialog>;
 }
