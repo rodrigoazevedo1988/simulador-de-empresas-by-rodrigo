@@ -2,23 +2,13 @@ import { create } from 'zustand';
 import { type Company, funding, money } from '@/config/game';
 import { SELIC } from '@/config/economy';
 import { realCompanyById } from '@/config/realCompanies';
-import { START, END, tick, endDay, type Speed } from '@/engine/time';
+import { START, END, DAYS_PER_MONTH, tick, endDay, type Speed } from '@/engine/time';
 import { capacityFor, capacityUpgradeCost, createProduct, economyFor, emptyToday, qualityUpgradeCost, simulatePeriod, type ProductState, type TodayEconomy } from '@/engine/economy';
 import { closeMonth, debtFor, debtLimitFor, fundingEquity, initialLoans, loanOptionsFor, makeLoan, type Loan, type MonthStatement, type MonthTotals } from '@/engine/finance';
+import { rngSeed } from '@/engine/rng';
+import { type DayResult, type GameData, type LogEntry, type MailMessage } from './save';
 
-export type LogEntry = { id: number; day: number; minute: number; kind: 'sale' | 'warning' | 'info' | 'finance'; text: string };
-export type MailMessage = { id: number; day: number; minute: number; sender: string; subject: string; body: string; kind: 'info' | 'warning' | 'finance'; read: boolean };
-export type DayResult = {
-  day: number;
-  sales: number;
-  revenue: number;
-  variableCosts: number;
-  operatingResult: number;
-  demand: number;
-  unmet: number;
-  cashAfter: number;
-  monthClose: MonthStatement | null;
-};
+export type { DayResult, LogEntry, MailMessage } from './save';
 
 type SimulationResult = {
   minute: number;
@@ -31,28 +21,9 @@ type SimulationResult = {
   mailId: number;
 };
 
-export type GameState = {
-  company: Company | null;
-  day: number;
-  minute: number;
-  speed: Speed;
-  cash: number;
-  summary: boolean;
-  product: ProductState;
-  reputation: number;
-  morale: number;
-  equity: number;
-  loans: Loan[];
-  today: TodayEconomy;
-  month: MonthTotals;
-  history: DayResult[];
-  lastDay: DayResult | null;
-  lastStatement: MonthStatement | null;
-  logs: LogEntry[];
-  logId: number;
-  emails: MailMessage[];
-  mailId: number;
+export type GameState = GameData & {
   start: (company: Company) => void;
+  load: (data: GameData) => void;
   advance: (ms: number) => void;
   setSpeed: (speed: Speed) => void;
   finish: () => void;
@@ -136,7 +107,7 @@ function completeDay(state: GameState, simulation: SimulationResult): Partial<Ga
   let mailId = simulation.mailId;
   let monthClose: MonthStatement | null = null;
 
-  if (state.day % 30 === 0) {
+  if (state.day % DAYS_PER_MONTH === 0) {
     const closing = closeMonth({ company, day: state.day, cash, loans, totals: simulation.month });
     monthClose = closing.statement;
     cash = closing.cashAfter;
@@ -184,6 +155,7 @@ export const useGame = create<GameState>((set) => ({
   logId: 1,
   emails: [],
   mailId: 1,
+  rng: 0,
   start: (company) => {
     const real = realCompanyById(company.realCompanyId);
     const product = createProduct(company.sector, company.realCompanyId);
@@ -194,9 +166,10 @@ export const useGame = create<GameState>((set) => ({
       product, reputation: real?.reputation ?? 50, morale: 80, equity: fundingEquity(company), loans,
       today: emptyToday(company, product), month: { revenue: 0, variableCosts: 0 }, history: [], lastDay: null, lastStatement: null,
       logs: [{ id: 1, day: 1, minute: START, kind: 'info' as const, text: `Expediente iniciado em ${company.city}` }], logId: 2,
-      emails: [initialMail(company)], mailId: 2,
+      emails: [initialMail(company)], mailId: 2, rng: rngSeed(Date.now()),
     });
   },
+  load: (data) => set({ ...data, speed: 0 }),
   advance: (ms) => set((state) => {
     if (!state.company || state.summary || state.speed === 0) return state;
     const target = tick(state.minute, ms, state.speed);

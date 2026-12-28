@@ -3,6 +3,7 @@ import { funding } from '@/config/game';
 import { MAX_DEBT, SELIC, teamRoles } from '@/config/economy';
 import { realCompanyById } from '@/config/realCompanies';
 import { cityFor, economyFor, rulesFor } from './economy';
+import { monthIndexOf } from './time';
 import type { TodayEconomy } from './economy';
 
 export type Loan = {
@@ -80,7 +81,7 @@ export function closeMonth(input: { company: Company; day: number; cash: number;
   const grossProfit = totals.revenue - totals.variableCosts;
   const netResult = grossProfit - payroll - rent - utilities - taxes - interest;
   const cashAfter = cash - payroll - rent - utilities - taxes - interest - principal;
-  const statement: MonthStatement = { month: Math.ceil(day / 30), revenue: totals.revenue, variableCosts: totals.variableCosts, grossProfit, payroll, rent, utilities, taxes, interest, principal, netResult, cashAfter };
+  const statement: MonthStatement = { month: monthIndexOf(day), revenue: totals.revenue, variableCosts: totals.variableCosts, grossProfit, payroll, rent, utilities, taxes, interest, principal, netResult, cashAfter };
   const nextLoans = loans.map((loan) => ({ ...loan, remaining: Math.max(0, loan.remaining - Math.min(loan.monthlyPrincipal, loan.remaining)), monthsLeft: Math.max(0, loan.monthsLeft - 1) })).filter((loan) => loan.remaining > 0.01);
   return { statement, cashAfter, loans: nextLoans };
 }

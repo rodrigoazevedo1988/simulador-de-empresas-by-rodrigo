@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { hydrateAutosave, installAutosave } from "@/store/autosave";
 
 function NotFoundComponent() {
   return (
@@ -121,6 +122,12 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+
+  // O autosave só é lido depois da montagem para o primeiro render coincidir com o do servidor.
+  useEffect(() => {
+    hydrateAutosave();
+    return installAutosave();
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

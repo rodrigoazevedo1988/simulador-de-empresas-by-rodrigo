@@ -18,7 +18,38 @@
 - [x] Escala de receita, equipe, caixa, dívida, capacidade e custos integrada à simulação.
 - [x] Testes dos dez cenários e verificação no navegador.
 
-## Próximas fases — fora desta entrega
-- Fase 3: eventos, equipe e marketing.
-- Fase 4: concorrência, mapa e progressão.
-- Fase 5: falência, vitória, saves e polimento.
+## Onda 0 — Fundações — concluída
+- [x] PRNG com semente no estado: eventos aleatórios reproduzíveis ao salvar e carregar.
+- [x] Calendário do jogo com meses de 30 dias (12 × 30 = 360), sem alterar a economia.
+- [x] Autosave ao fim de cada dia e ao sair da página, três slots manuais e exportar/importar JSON.
+- [x] "Carregar partida" funcional no menu inicial e dentro do jogo.
+- [x] Seletores por fatia no store: só o relógio e a barra de progresso mudam a cada quadro.
+- [x] Textos sem menção a fases e ícone de animações corrigido.
+
+## Onda 1 — Fase 3: eventos, equipe e marketing — próxima
+- [ ] Sistema de eventos (aleatório, sazonal, condição e cadeia) com 2–4 escolhas, prévia de impacto, prazos e consequências atrasadas.
+- [ ] Catálogo de 40–60 eventos (gerais, por setor e macroeconômicos).
+- [ ] "Pular até o próximo evento", pausa automática em crises e notificações flutuantes no escritório.
+- [ ] RH completo: contratar/demitir por área, moral e produtividade, reação no escritório.
+- [ ] Marketing completo: campanhas pagas, reputação dinâmica e reflexo visual.
+- [ ] Atmosfera reativa do escritório (calmo, alerta, crise).
+- [ ] Rebalanceamento do loop central: hoje a empresa cresce sem decisões; em Carreira o jogo passivo deve estagnar e em Hardcore deve levar à falência.
+
+## Onda 2 — Fase 4: concorrência, mapa e progressão
+- [ ] 3–5 bots com personalidade, notícias, e-mails e ranking.
+- [ ] Mapa interativo com heatmap de demanda, pins e filiais (aluguel ou compra).
+- [ ] Progressão de fases (Garagem → Startup → PME → Grande Empresa) com mudança visual.
+- [ ] Ciclos maiores: relatório semanal, Reunião do Conselho trimestral e retrospectiva anual.
+- [ ] Conquistas, linha do tempo e valuation ao vivo.
+- [ ] Cidade escolhida no mapa e visual distinto entre Varejo e Indústria.
+
+## Onda 3 — Fase 5: falência, vitória e polimento
+- [ ] Alerta amarelo → alerta vermelho → recuperação judicial → falência → autópsia.
+- [ ] Condições de vitória ligadas ao objetivo escolhido.
+- [ ] Paleta de comandos (Ctrl+K), tooltips ricos e som opcional.
+- [ ] Balanceamento de um ano validado por teste (4 setores × 3 dificuldades + 10 cenários).
+
+## Fora do MVP
+- Contas, saves na nuvem e multiplayer online (v2/v3).
+- Executivos-carta, M&A, bolsa e IPO (v2).
+- Bots e consultor com IA, DLC Vida do CEO, novos setores e expansão internacional (v3).

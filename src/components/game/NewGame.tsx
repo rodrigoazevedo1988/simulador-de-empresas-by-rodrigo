@@ -7,6 +7,8 @@ import { Input } from '@/components/ui/input';
 import { defaultCompany, sectors, cities, funding, money, type Company } from '@/config/game';
 import { compactMoney, companyFromReal, realCompanies, realCompanyById, type RealCompany } from '@/config/realCompanies';
 import { useGame } from '@/store/game';
+import { readAutosave } from '@/store/persistence';
+import type { SaveFile } from '@/store/save';
 
 const customSteps = ['Identidade', 'Setor', 'Cidade', 'Capital', 'Dificuldade', 'Objetivo'];
 const realSteps = ['Companhia', 'Cenário', 'Dificuldade', 'Objetivo'];
@@ -23,6 +25,7 @@ export function NewGame({ open, onClose, onStart }: { open: boolean; onClose: ()
   const [mode, setMode] = useState<'custom' | 'real'>('custom');
   const [step, setStep] = useState(0);
   const [company, setCompany] = useState<Company>({ ...defaultCompany });
+  const [autosave, setAutosave] = useState<SaveFile | null>(null);
   const start = useGame((s) => s.start);
   const steps = mode === 'real' ? realSteps : customSteps;
   const icons = mode === 'real' ? realIcons : customIcons;
@@ -35,6 +38,7 @@ export function NewGame({ open, onClose, onStart }: { open: boolean; onClose: ()
       setMode('custom');
       setStep(0);
       setCompany({ ...defaultCompany });
+      setAutosave(readAutosave());
     }
   }, [open]);
 
@@ -60,6 +64,7 @@ export function NewGame({ open, onClose, onStart }: { open: boolean; onClose: ()
   const goalBody = <>
     <div className="choice-grid">{goals.map(([goal, detail]) => <button key={goal} className={`choice-card ${company.goal === goal ? 'selected' : ''}`} aria-pressed={company.goal === goal} onClick={() => update({ goal: goal ?? '' })}><Flag size={21}/><strong>{goal}</strong><span>{detail}</span></button>)}</div>
     <div className="company-preview"><span style={{ color: company.color }}>{company.symbol}</span><div><strong>{company.name}</strong><small>{company.city} · {company.difficulty} · {mode === 'real' ? `${compactMoney(selectedReal.annualRevenue)}/ano` : money(funding[company.funding]?.amount ?? 50000)}</small></div></div>
+    {autosave?.state.company && <p className="fineprint">A partida salva de {autosave.state.company.name} (dia {autosave.state.day}) será substituída no autosave. Guarde-a em um slot em “Carregar partida” antes, se quiser mantê-la.</p>}
   </>;
 
   return <Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}><DialogContent className={`wizard-dialog ${mode === 'real' ? 'real-wizard' : ''}`}>

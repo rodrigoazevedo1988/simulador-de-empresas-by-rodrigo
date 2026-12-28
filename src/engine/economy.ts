@@ -2,7 +2,7 @@ import type { Company } from '@/config/game';
 import { cities } from '@/config/game';
 import { difficultyRules, sectorEconomy, suppliers, type SupplierId } from '@/config/economy';
 import { realCompanyById } from '@/config/realCompanies';
-import { END, START } from './time';
+import { END, START, isWeekend } from './time';
 
 export type ProductState = {
   price: number;
@@ -124,8 +124,7 @@ function profilePeriod(profile: 'b2b' | 'b2c', input: SimulationInput) {
   const city = cityFor(company.city);
   const profileShare = profile === 'b2b' ? config.b2bShare : 1 - config.b2bShare;
   const cityProfile = profile === 'b2b' ? city.b2b : city.b2c;
-  const weekday = (day + 3) % 7;
-  const weekend = weekday === 0 || weekday === 6;
+  const weekend = isWeekend(day);
   const seasonality = weekend ? (profile === 'b2b' ? 0.45 : config.weekendB2c) : 1;
   const macro = company.macro ? 1 + Math.sin(day / 6) * 0.04 : 1;
   const hour = Math.floor(fromMinute / 60);
