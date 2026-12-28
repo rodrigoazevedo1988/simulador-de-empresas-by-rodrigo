@@ -14,6 +14,16 @@ describe('Economia integrada à campanha', () => {
     expect(state.cash).not.toBe(50000);
   });
 
+  it('consolida vendas quando o relógio atravessa uma hora em passos fracionados', () => {
+    useGame.getState().advance(7500);
+    expect(useGame.getState().today.sales).toBe(0);
+    useGame.getState().advance(7500);
+    const state = useGame.getState();
+    expect(state.minute).toBe(540);
+    expect(state.today.sales).toBeGreaterThan(0);
+    expect(state.logs.some((log) => log.kind === 'sale')).toBe(true);
+  });
+
   it('aplica preço e amplia capacidade com custo real', () => {
     const before = useGame.getState();
     const oldCapacity = before.today.capacity;

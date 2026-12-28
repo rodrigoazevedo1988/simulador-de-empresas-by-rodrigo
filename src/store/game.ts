@@ -82,9 +82,10 @@ function simulateTo(state: GameState, target: number): SimulationResult {
   const config = economyFor(company.sector);
 
   while (minute < target) {
-    const boundary = Math.floor(minute / 60) * 60 + 60;
+    const periodStart = Math.floor(minute / 60) * 60;
+    const boundary = periodStart + 60;
     if (boundary > target) break;
-    const result = simulatePeriod({ company, product: state.product, reputation: state.reputation, day: state.day, fromMinute: minute, toMinute: boundary, remainingCapacity: today.capacity - today.sales });
+    const result = simulatePeriod({ company, product: state.product, reputation: state.reputation, day: state.day, fromMinute: periodStart, toMinute: boundary, remainingCapacity: today.capacity - today.sales });
     const hadUnmet = today.unmet >= 1;
     const firstSale = today.sales === 0 && result.sales > 0;
     cash += result.revenue - result.variableCosts;
