@@ -16,5 +16,5 @@ export const funding = [
   { name: 'Investidor-anjo', amount: 150000, detail: 'Capital inicial em troca de 20% da empresa.', debt: 0, equity: 80 },
 ];
 export type Company = { name: string; slogan: string; color: string; symbol: string; sector: string; city: string; funding: number; difficulty: string; goal: string; autoPause: boolean; macro: boolean; permanentFailure: boolean; realCompanyId?: string | undefined };
-export const defaultCompany: Company = { name: '', slogan: '', color: '#ea8955', symbol: '◈', sector: 'tech', city: 'Campinas', funding: 0, difficulty: 'Carreira', goal: 'Crescimento de escala', autoPause: true, macro: true, permanentFailure: false };
+export const defaultCompany: Company = { name: '', slogan: '', color: '#c9a45c', symbol: '◈', sector: 'tech', city: 'Campinas', funding: 0, difficulty: 'Carreira', goal: 'Crescimento de escala', autoPause: true, macro: true, permanentFailure: false };
 export const money = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(value);

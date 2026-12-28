@@ -25,8 +25,20 @@ const cityPositions: Record<string, CityPin> = {
 };
 const fallbackPin: CityPin = { x: 170, y: 160, label: { dx: 0, dy: -13, anchor: 'middle' } };
 
-export function NewGame({ open, onClose, onStart }: { open: boolean; onClose: () => void; onStart: () => void }) {
-  const [mode, setMode] = useState<'custom' | 'real'>('custom');
+export function NewGame({
+  open,
+  onClose,
+  onStart,
+  initialMode = 'custom',
+  initialRealCompanyId,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onStart: () => void;
+  initialMode?: 'custom' | 'real';
+  initialRealCompanyId?: string | undefined;
+}) {
+  const [mode, setMode] = useState<'custom' | 'real'>(initialMode);
   const [step, setStep] = useState(0);
   const [company, setCompany] = useState<Company>({ ...defaultCompany });
   const [autosave, setAutosave] = useState<SaveFile | null>(null);
@@ -39,12 +51,20 @@ export function NewGame({ open, onClose, onStart }: { open: boolean; onClose: ()
 
   useEffect(() => {
     if (open) {
-      setMode('custom');
-      setStep(0);
-      setCompany({ ...defaultCompany });
+      const targetReal = initialRealCompanyId ? realCompanyById(initialRealCompanyId) : undefined;
+      if (initialMode === 'real' || targetReal) {
+        const scenario = targetReal ?? realCompanies[0]!;
+        setMode('real');
+        setStep(targetReal ? 1 : 0);
+        setCompany(companyFromReal(scenario));
+      } else {
+        setMode('custom');
+        setStep(0);
+        setCompany({ ...defaultCompany });
+      }
       setAutosave(readAutosave());
     }
-  }, [open]);
+  }, [open, initialMode, initialRealCompanyId]);
 
   const changeMode = (nextMode: 'custom' | 'real') => {
     if (nextMode === mode) return;
@@ -73,7 +93,7 @@ export function NewGame({ open, onClose, onStart }: { open: boolean; onClose: ()
   </>;
 
   return <Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}><DialogContent className={`wizard-dialog ${mode === 'real' ? 'real-wizard' : ''}`}>
-    <div className="eyebrow">SEU PRIMEIRO CAPÍTULO</div>
+    <div className="eyebrow">FUNDADOR · PRIMEIRO CAPÍTULO</div>
     <DialogTitle className="wizard-title">{mode === 'real' ? 'Assuma uma empresa que já existe.' : 'Uma grande empresa começa com você.'}</DialogTitle>
     <DialogDescription>{mode === 'real' ? 'Escolha uma companhia real e conduza uma operação dimensionada a partir de dados públicos.' : 'Defina as bases do seu negócio. Cada escolha conta.'}</DialogDescription>
     <div className="game-mode-switch" role="group" aria-label="Tipo de partida"><button className={mode === 'custom' ? 'active' : ''} aria-pressed={mode === 'custom'} onClick={() => changeMode('custom')}><Fingerprint size={15}/>Fundar empresa</button><button className={mode === 'real' ? 'active' : ''} aria-pressed={mode === 'real'} onClick={() => changeMode('real')}><Database size={15}/>Assumir empresa real</button></div>
@@ -84,7 +104,7 @@ export function NewGame({ open, onClose, onStart }: { open: boolean; onClose: ()
       {mode === 'real' && step === 1 && <div className="real-scenario"><div className="real-scenario-hero"><span className="real-company-symbol" style={{ color: selectedReal.color }}>{selectedReal.symbol}</span><div><strong>{selectedReal.legalName}</strong><small>{selectedReal.niche} · {selectedReal.city}</small></div><span className="real-scale-badge">{selectedReal.scaleLabel}</span></div><p className="real-description">{selectedReal.description}</p><div className="real-metrics"><div><small>RECEITA-BASE</small><strong>{selectedReal.revenueLabel}</strong></div><div><small>DIMENSÃO DA EQUIPE</small><strong>{selectedReal.employees.toLocaleString('pt-BR')}</strong><span>{selectedReal.employeeScope}</span></div><div><small>CAIXA INICIAL SIMULADO</small><strong>{compactMoney(selectedReal.startingCash)}</strong><span>Dívida inicial: {compactMoney(selectedReal.startingDebt)}</span></div></div><div className="real-public-metric"><BarChart3 size={18}/><span>{selectedReal.publicMetric}</span></div><div className="real-sources"><small>FONTES PÚBLICAS E REFERÊNCIAS</small>{selectedReal.sources.map((source) => <a key={source.url} href={source.url} target="_blank" rel="noreferrer">{source.label}<ArrowUpRight size={13}/></a>)}</div><p className="fineprint">{selectedReal.revenueEstimated ? 'Valores marcados como aproximados usam conversão de moeda ou parâmetros estimados para o jogo. ' : ''}O caixa, a dívida, os custos e a demanda diária são parâmetros de simulação, não uma cópia contábil da empresa.</p></div>}
       {mode === 'real' && step === 2 && difficultyBody}
       {mode === 'real' && step === 3 && goalBody}
-      {mode === 'custom' && step === 0 && <div className="identity-fields"><label>Nome da empresa<Input maxLength={28} autoFocus value={company.name} onChange={(event) => update({ name: event.target.value })} placeholder="Como sua empresa vai se chamar?" /></label><label>Slogan <small>opcional</small><Input maxLength={70} value={company.slogan} onChange={(event) => update({ slogan: event.target.value })} placeholder="Uma ideia que merece existir." /></label><div className="identity-bottom"><div><label>Cor da marca</label><div className="swatches">{['#ea8955', '#8da88a', '#7ba5c1', '#b296ce', '#d4b46f'].map((color) => <button key={color} aria-label={`Cor ${color}`} aria-pressed={company.color === color} style={{ background: color }} onClick={() => update({ color })}>{company.color === color && <Check size={17}/>}</button>)}</div></div><div><label>Símbolo</label><div className="symbols">{['◈', '✳', '↗', '▥'].map((symbol) => <button key={symbol} aria-label={`Símbolo ${symbol}`} aria-pressed={company.symbol === symbol} onClick={() => update({ symbol })}>{symbol}</button>)}</div></div></div></div>}
+      {mode === 'custom' && step === 0 && <div className="identity-fields"><label>Nome da empresa<Input maxLength={28} autoFocus value={company.name} onChange={(event) => update({ name: event.target.value })} placeholder="Como sua empresa vai se chamar?" /></label><label>Slogan <small>opcional</small><Input maxLength={70} value={company.slogan} onChange={(event) => update({ slogan: event.target.value })} placeholder="Uma ideia que merece existir." /></label><div className="identity-bottom"><div><label>Cor da marca</label><div className="swatches">{['#c9a45c', '#6ea88b', '#6d99bc', '#9c86c4', '#c97864'].map((color) => <button key={color} aria-label={`Cor ${color}`} aria-pressed={company.color === color} style={{ background: color }} onClick={() => update({ color })}>{company.color === color && <Check size={17}/>}</button>)}</div></div><div><label>Símbolo</label><div className="symbols">{['◈', '✳', '↗', '▥'].map((symbol) => <button key={symbol} aria-label={`Símbolo ${symbol}`} aria-pressed={company.symbol === symbol} onClick={() => update({ symbol })}>{symbol}</button>)}</div></div></div></div>}
       {mode === 'custom' && step === 1 && <div className="choice-grid">{sectors.map((sector) => <button key={sector.id} className={`choice-card ${company.sector === sector.id ? 'selected' : ''}`} onClick={() => update({ sector: sector.id })} aria-pressed={company.sector === sector.id}><span className="sector-icon">{sector.icon}</span><strong>{sector.name}</strong><span>{sector.detail}</span><small>Dificuldade {sector.difficulty.toLowerCase()}</small></button>)}</div>}
       {mode === 'custom' && step === 2 && <><svg className="brazil-map" viewBox="0 0 340 320" role="img" aria-label="Mapa do Brasil com as cidades disponíveis"><path d="M135 14 57 43 30 113 65 140 131 176 154 203 177 254 186 317 196 306 225 270 225 256 242 242 275 234 288 213 303 156 311 144 323 137 328 117 328 95 312 93 303 83 281 77 257 74 225 56 213 43 199 21 177 37 157 40 136 29Z" fill="var(--secondary)" stroke="var(--border)" strokeWidth="2" strokeLinejoin="round"/>{cities.map((city) => { const pos = cityPositions[city.name] ?? fallbackPin; const selected = company.city === city.name; return <g key={city.name} className={`city-pin ${selected ? 'selected' : ''}`} transform={`translate(${pos.x} ${pos.y})`} role="button" tabIndex={0} aria-label={`Selecionar ${city.name}`} onClick={() => update({ city: city.name })} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); update({ city: city.name }); } }}><circle r={selected ? 9 : 6}/><text x={pos.label.dx} y={pos.label.dy} textAnchor={pos.label.anchor}>{city.name}</text></g>; })}</svg><div className="choice-grid">{cities.map((city) => <button key={city.name} className={`choice-card ${company.city === city.name ? 'selected' : ''}`} onClick={() => update({ city: city.name })} aria-pressed={company.city === city.name}><MapPin size={23}/><strong>{city.name}</strong><span>{city.detail}</span><small>Aluguel de referência: {money(city.rent)}/mês</small></button>)}</div></>}
       {mode === 'custom' && step === 3 && <div className="choice-list">{funding.map((source, index) => <button key={source.name} className={`choice-card ${company.funding === index ? 'selected' : ''}`} onClick={() => update({ funding: index })} aria-pressed={company.funding === index}><div><strong>{source.name}</strong><span>{source.detail}</span></div><b>{money(source.amount)}</b></button>)}<p className="fineprint">O empréstimo tem juros e parcelas mensais. O investidor-anjo recebe 20% de participação.</p></div>}
