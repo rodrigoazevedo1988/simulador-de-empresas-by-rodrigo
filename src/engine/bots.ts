@@ -23,7 +23,47 @@ export type Bot = {
   active: boolean;
   enteredDay: number;
   exitedDay: number | null;
+  acquiredByPlayer?: boolean | undefined;
 };
+
+export type MarketIntel = {
+  botId: string;
+  expiresDay: number;
+  health: "solida" | "pressionada" | "fragil";
+  nextMove: string;
+  vulnerableToMA: boolean;
+};
+
+export type CounterCampaign = {
+  botId: string;
+  untilDay: number;
+  penalty: number;
+};
+
+export type MarketTacticsState = {
+  intel: MarketIntel[];
+  counterCampaigns: CounterCampaign[];
+  acquisitions: number;
+  espionageCount: number;
+  counterCount: number;
+  lastActionDay: Record<string, number>;
+};
+
+export const SPY_DURATION_DAYS = 30;
+export const COUNTER_DURATION_DAYS = 20;
+export const COUNTER_PENALTY = 0.22;
+export const COUNTER_COOLDOWN_DAYS = 15;
+
+export function emptyMarketTactics(): MarketTacticsState {
+  return {
+    intel: [],
+    counterCampaigns: [],
+    acquisitions: 0,
+    espionageCount: 0,
+    counterCount: 0,
+    lastActionDay: {},
+  };
+}
 
 export type BotNewsKind = "entrada" | "preco" | "rodada" | "implosao" | "copia" | "expansao";
 
@@ -76,6 +116,7 @@ export function createBots(
       active: false,
       enteredDay: entry.enterDay,
       exitedDay: null,
+      acquiredByPlayer: false,
     };
   });
   return { bots, rng: state };
@@ -94,6 +135,16 @@ export function botAttraction(bot: Bot, profile: "b2b" | "b2c", elasticity: numb
   );
 }
 
+function activeCounterMultiplier(
+  campaigns: CounterCampaign[] | undefined,
+  botId: string,
+  day: number | undefined,
+): number {
+  if (!campaigns || day === undefined) return 1;
+  const active = campaigns.find((item) => item.botId === botId && item.untilDay >= day);
+  return active ? clamp(1 - active.penalty, 0.5, 1) : 1;
+}
+
 /** Força concorrente total numa região: o resto do mercado mais os bots presentes. */
 export function competitorFor(
   bots: Bot[],
@@ -101,12 +152,17 @@ export function competitorFor(
   profile: "b2b" | "b2c",
   elasticity: number,
   regionCompetition: number,
+  counterCampaigns?: CounterCampaign[],
+  day?: number,
 ): number {
   let total = OUTSIDE[profile];
   for (const bot of bots) {
     if (!bot.active) continue;
     const presence = bot.presence[regionId] ?? 0;
-    if (presence > 0) total += presence * botAttraction(bot, profile, elasticity);
+    if (presence > 0) {
+      const mult = activeCounterMultiplier(counterCampaigns, bot.id, day);
+      total += presence * botAttraction(bot, profile, elasticity) * mult;
+    }
   }
   return total * regionCompetition;
 }
@@ -119,6 +175,8 @@ export function marketShares(input: {
   b2bShare: number;
   regionCompetition: number;
   player: { b2b: number; b2c: number };
+  counterCampaigns?: CounterCampaign[];
+  day?: number;
 }): { player: number; bots: Record<string, number> } {
   const weight = (profile: "b2b" | "b2c") =>
     profile === "b2b" ? input.b2bShare : 1 - input.b2bShare;
@@ -127,18 +185,150 @@ export function marketShares(input: {
   for (const profile of ["b2b", "b2c"] as const) {
     const total =
       input.player[profile] +
-      competitorFor(input.bots, input.regionId, profile, input.elasticity, input.regionCompetition);
+      competitorFor(
+        input.bots,
+        input.regionId,
+        profile,
+        input.elasticity,
+        input.regionCompetition,
+        input.counterCampaigns,
+        input.day,
+      );
     player += weight(profile) * (input.player[profile] / total);
     for (const bot of input.bots) {
       if (!bot.active) continue;
       const presence = bot.presence[input.regionId] ?? 0;
       if (presence <= 0) continue;
+      const mult = activeCounterMultiplier(input.counterCampaigns, bot.id, input.day);
       shares[bot.id] =
         (shares[bot.id] ?? 0) +
-        weight(profile) * ((presence * botAttraction(bot, profile, input.elasticity)) / total);
+        weight(profile) *
+          ((presence * botAttraction(bot, profile, input.elasticity) * mult) / total);
     }
   }
   return { player, bots: shares };
+}
+
+/** Custo de consultoria de inteligência competitiva para espionar um rival. */
+export function spyCostFor(monthlyRevenue: number): number {
+  return Math.max(4_000, Math.round(Math.max(10_000, monthlyRevenue) * 0.14));
+}
+
+/** Custo de uma campanha de contra-ataque comercial focada em um rival. */
+export function counterCostFor(monthlyRevenue: number): number {
+  return Math.max(8_000, Math.round(Math.max(10_000, monthlyRevenue) * 0.28));
+}
+
+/** Gera relatório de inteligência competitiva sobre um rival sem consumir o PRNG principal. */
+export function spyOnBot(bot: Bot, day: number, share: number, rng: RngState): MarketIntel {
+  const seed =
+    (rng ^ Math.imul(day, 1597334677) ^ Math.imul(bot.name.length, 3812015801)) >>> 0 || 1;
+  const roll = rngNext(seed).value;
+  const vulnerableToMA =
+    bot.profile === "startup" ||
+    bot.profile === "oportunista" ||
+    share <= 0.18 ||
+    bot.reputation <= 56;
+  const health: MarketIntel["health"] =
+    bot.profile === "startup" && (bot.reputation < 55 || roll < 0.45)
+      ? "fragil"
+      : vulnerableToMA || bot.reputation < 64
+        ? "pressionada"
+        : "solida";
+  const nextMoveByProfile: Record<BotProfile, string> = {
+    tubarao:
+      bot.price < 0.85
+        ? "Margem comprimida após guerra de preços; prepara novo corte seletivo na sede."
+        : "Estuda corte agressivo de 7% para roubar contas sensíveis a preço.",
+    tradicional: "Estrutura pesada e previsível; avalia abrir unidade fora da capital.",
+    premium: "Mantém ticket alto e margem gorda; vulnerável apenas se você elevar qualidade.",
+    startup:
+      health === "fragil"
+        ? "Queima de caixa acelerada; sócios já sondam compradores estratégicos."
+        : "Busca nova rodada com fundos da Faria Lima para bancar mídia paga.",
+    oportunista: "Monitora sua tabela e prepara oferta quase idêntica com leve desconto.",
+  };
+  return {
+    botId: bot.id,
+    expiresDay: day + SPY_DURATION_DAYS,
+    health,
+    nextMove: nextMoveByProfile[bot.profile],
+    vulnerableToMA,
+  };
+}
+
+/** Cria uma campanha de contra-ataque ativa por 20 dias contra o rival. */
+export function counterAttackBot(botId: string, day: number): CounterCampaign {
+  return {
+    botId,
+    untilDay: day + COUNTER_DURATION_DAYS,
+    penalty: COUNTER_PENALTY,
+  };
+}
+
+/** Avalia elegibilidade e preço estimado de aquisição (M&A) de um concorrente. */
+export function acquisitionCheck(input: {
+  bot: Bot;
+  share: number;
+  monthlyRevenue: number;
+  intel: MarketIntel | undefined;
+  day: number;
+}): { eligible: boolean; price: number; reason: string } {
+  const { bot, share, monthlyRevenue, intel, day } = input;
+  const validIntel = intel && intel.expiresDay >= day ? intel : undefined;
+  const basePrice = Math.max(
+    60_000,
+    Math.round(Math.max(25_000, monthlyRevenue) * (1.8 + Math.max(0.05, share) * 7.5)),
+  );
+  const price = validIntel ? Math.round(basePrice * 0.88) : basePrice;
+
+  if (!bot.active) {
+    return {
+      eligible: false,
+      price,
+      reason: bot.acquiredByPlayer
+        ? "Concorrente já integrado à sua operação."
+        : "Concorrente fora de operação.",
+    };
+  }
+  const vulnerable =
+    bot.profile === "startup" ||
+    bot.profile === "oportunista" ||
+    share <= 0.18 ||
+    bot.reputation <= 56 ||
+    validIntel?.vulnerableToMA === true;
+
+  if (!vulnerable) {
+    return {
+      eligible: false,
+      price,
+      reason:
+        "Rival grande demais para venda amigável; enfraqueça com contra-ataque ou espione primeiro.",
+    };
+  }
+
+  return {
+    eligible: true,
+    price,
+    reason: validIntel
+      ? "Due diligence ativa (12% de desconto na negociação)."
+      : "Aceita oferta de aquisição; espionar antes reduz o múltiplo.",
+  };
+}
+
+/** Remove o rival adquirido da disputa ativa e marca sua incorporação pelo jogador. */
+export function acquireBotInList(
+  bots: Bot[],
+  botId: string,
+  day: number,
+): { bots: Bot[]; acquired: Bot | null } {
+  let acquired: Bot | null = null;
+  const next = bots.map((bot) => {
+    if (bot.id !== botId || !bot.active) return bot;
+    acquired = { ...bot, active: false, exitedDay: day, acquiredByPlayer: true };
+    return acquired;
+  });
+  return { bots: next, acquired };
 }
 
 /** Um dia de movimento dos bots: crescem, expandem presença e às vezes viram notícia. */
@@ -148,12 +338,12 @@ export function stepBots(input: BotStepInput): { bots: Bot[]; rng: RngState; new
   const bots = input.bots.map((bot: Bot) => {
     const info = botProfiles[bot.profile];
     if (!bot.active) {
-      if (input.day < bot.enteredDay) return bot;
+      if (bot.exitedDay !== null || bot.acquiredByPlayer || input.day < bot.enteredDay) return bot;
       news.push({
         botId: bot.id,
         kind: "entrada",
         title: `${bot.name} entrou no mercado`,
-        body: `${bot.name}, ledada por ${bot.ceo}, começou a disputar clientes. Perfil: ${info.name.toLowerCase()}. ${info.behavior}`,
+        body: `${bot.name}, liderada por ${bot.ceo}, começou a disputar clientes. Perfil: ${info.name.toLowerCase()}. ${info.behavior}`,
       });
       return { ...bot, active: true };
     }

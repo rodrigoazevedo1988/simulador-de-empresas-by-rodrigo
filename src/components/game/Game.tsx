@@ -109,13 +109,28 @@ export function Game({ onHome }: { onHome: () => void }) {
   const [resumeSpeed, setResumeSpeed] = useState<Speed>(1);
   const soundOn = useSyncExternalStore(subscribeSound, soundEnabled, soundEnabled);
   const sales = useGame((s) => s.today.sales);
+  const todayRevenue = useGame((s) => s.today.revenue);
+  const moments = useGame((s) => s.moments);
+  const resolveMoment = useGame((s) => s.resolveMoment);
   const mailCount = useGame((s) => s.emails.length);
   const achievementCount = useGame((s) => s.achievements.length);
-  const heard = useRef({ sales, mail: mailCount, achievements: achievementCount, level, summary });
+  const heard = useRef({
+    sales,
+    revenue: todayRevenue,
+    mail: mailCount,
+    achievements: achievementCount,
+    level,
+    summary,
+  });
   useEffect(() => {
-    if (sales > heard.current.sales) playSound("sale");
+    if (sales > heard.current.sales) {
+      const deltaRev = todayRevenue - heard.current.revenue;
+      const bigDeal = deltaRev >= 12_000;
+      playSound(bigDeal ? "cashRegister" : "sale");
+    }
     heard.current.sales = sales;
-  }, [sales]);
+    heard.current.revenue = todayRevenue;
+  }, [sales, todayRevenue]);
   useEffect(() => {
     if (mailCount > heard.current.mail) playSound("mail");
     heard.current.mail = mailCount;
@@ -531,8 +546,12 @@ export function Game({ onHome }: { onHome: () => void }) {
               isRealCompany={Boolean(real)}
               selectedArea={selectedArea}
               selectedPersonId={selectedPersonId}
+              achievementsCount={achievementCount}
+              hasBottleneck={demandAlert}
+              moments={moments}
               onSelectArea={setSelectedArea}
               onSelectPerson={openPerson}
+              onResolveMoment={resolveMoment}
             />
             {selectedArea && sectorMetrics && (
               <SectorPanel

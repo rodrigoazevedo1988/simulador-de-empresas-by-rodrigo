@@ -218,7 +218,7 @@ describe("Persistência local", () => {
     const result = parseSave(JSON.stringify(v4Save));
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.save.version).toBe(5);
+    expect(result.save.version).toBe(6);
     expect(result.save.state.cash).toBe(current.state.cash);
     expect(result.save.state.day).toBe(current.state.day);
     expect(result.save.state.team.headcount).toEqual(current.state.team.headcount);
@@ -226,5 +226,44 @@ describe("Persistência local", () => {
     expect(result.save.state.stats.talks).toBe(0);
     expect(result.save.state.stats.promotions).toBe(0);
     expect(result.save.state.stats.transfers).toBe(0);
+  });
+
+  it("migra um save da versão 5 para a versão 6 adicionando seed, táticas de mercado e traços", () => {
+    useGame.getState().start(defaultCompany, 4821);
+    useGame.getState().hire("dev");
+    const current = createSave(useGame.getState(), 1200);
+    const rawState = current.state as unknown as Record<string, unknown>;
+    const v5People = current.state.team.people.map(({ trait: _t, ...rest }) => rest);
+    const v5Bots = current.state.bots.map(({ acquiredByPlayer: _a, ...rest }) => rest);
+
+    const v5Save = {
+      ...current,
+      version: 5,
+      state: {
+        ...rawState,
+        seed: undefined,
+        marketTactics: undefined,
+        team: { ...current.state.team, people: v5People },
+        bots: v5Bots,
+      },
+    };
+
+    const result = parseSave(JSON.stringify(v5Save));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.save.version).toBe(6);
+    expect(result.save.state.seed).toBeGreaterThanOrEqual(1000);
+    expect(result.save.state.seed).toBeLessThanOrEqual(99999);
+    expect(result.save.state.marketTactics).toEqual({
+      intel: [],
+      counterCampaigns: [],
+      lastActionDay: {},
+      espionageCount: 0,
+      counterCount: 0,
+      acquisitions: 0,
+    });
+    expect(result.save.state.team.people).toHaveLength(5);
+    expect(result.save.state.team.people.every((p) => "trait" in p)).toBe(true);
+    expect(result.save.state.bots.every((b) => b.acquiredByPlayer === false)).toBe(true);
   });
 });

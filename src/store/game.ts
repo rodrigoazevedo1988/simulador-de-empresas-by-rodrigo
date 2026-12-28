@@ -20,8 +20,23 @@ import {
   WAGE_MIN,
   type AreaId,
 } from "@/config/team";
+import { playSound } from "@/audio/sound";
 import { newlyUnlocked, type AchievementContext } from "@/engine/achievements";
-import { competitorFor, createBots, marketShares, stepBots } from "@/engine/bots";
+import {
+  acquireBotInList,
+  acquisitionCheck,
+  competitorFor,
+  COUNTER_COOLDOWN_DAYS,
+  counterAttackBot,
+  counterCostFor,
+  createBots,
+  emptyMarketTactics,
+  marketShares,
+  spyCostFor,
+  spyOnBot,
+  stepBots,
+} from "@/engine/bots";
+import { normalizeChallengeSeed } from "@/engine/challenges";
 import {
   branchCapacity,
   branchCloseBalance,
@@ -117,6 +132,7 @@ import {
   promotePersonToLeader,
   staffingFor,
   stepPeopleMorale,
+  stepTeamDrama,
   stepTurnover,
   syncPeopleWithHeadcount,
   talkToPerson,
@@ -166,16 +182,31 @@ type Step = {
   recoveryDialog?: boolean | undefined;
 };
 
+export type OfficeMoment = {
+  id: number;
+  kind: "cafezinho" | "incidente" | "vip" | "clima";
+  title: string;
+  detail: string;
+  rewardHint: string;
+  area: AreaId;
+  expiresMinute: number;
+  cashDelta: number;
+  reputationDelta: number;
+  moraleDelta: number;
+};
+
 export type GameState = GameData & {
   notices: Notice[];
   noticeId: number;
+  moments: OfficeMoment[];
+  momentId: number;
   weekReport: WeekReport | null;
   boardMeeting: BoardVerdict | null;
   yearReview: YearReview | null;
   phaseCutscene: PhaseId | null;
   /** Aviso de entrada em recuperação judicial, aguardando confirmação. */
   recoveryDialog: boolean;
-  start: (company: Company) => void;
+  start: (company: Company, customSeed?: number) => void;
   load: (data: GameData) => void;
   advance: (ms: number) => void;
   setSpeed: (speed: Speed) => void;
@@ -198,6 +229,10 @@ export type GameState = GameData & {
   transferPerson: (personId: number, targetArea: AreaId) => void;
   dismissPerson: (personId: number) => void;
   startCampaign: (id: CampaignId) => void;
+  spyBot: (botId: string) => void;
+  counterBot: (botId: string) => void;
+  acquireBot: (botId: string) => void;
+  resolveMoment: (momentId: number) => void;
   dismissNotice: (id: number) => void;
   openBranch: (regionId: string, mode: Branch["mode"]) => void;
   upgradeBranch: (id: number) => void;
@@ -232,7 +267,15 @@ function competitorsFor(state: GameData) {
   const config = economyFor(company.sector, company.realCompanyId);
   const competition = new Map(regionsFor(state).map((region) => [region.id, region.competition]));
   return (regionId: string, profile: "b2b" | "b2c") =>
-    competitorFor(state.bots, regionId, profile, config.elasticity, competition.get(regionId) ?? 1);
+    competitorFor(
+      state.bots,
+      regionId,
+      profile,
+      config.elasticity,
+      competition.get(regionId) ?? 1,
+      state.marketTactics.counterCampaigns,
+      state.day,
+    );
 }
 
 /** Multiplicadores que a equipe, as campanhas, os efeitos temporários e o câmbio aplicam à operação. */
@@ -315,6 +358,8 @@ export function marketPosition(state: GameData): {
       b2b: profileAttraction("b2b", company, state.product, state.reputation, staff.qualityBonus),
       b2c: profileAttraction("b2c", company, state.product, state.reputation, staff.qualityBonus),
     },
+    counterCampaigns: state.marketTactics.counterCampaigns,
+    day: state.day,
   });
   const values = [shares.player, ...Object.values(shares.bots)];
   return {
@@ -449,6 +494,8 @@ function achievementContext(state: GameData): AchievementContext {
     talks: state.stats.talks,
     leaders,
     transfers: state.stats.transfers,
+    marketActions: state.marketTactics.espionageCount + state.marketTactics.counterCount,
+    acquisitions: state.marketTactics.acquisitions,
   };
 }
 
@@ -742,10 +789,49 @@ function endOfDay(state: GameData, result: DayResult, notices: NoticeDraft[]): G
     }
   }
   const day = state.day;
+  const recentDrama = next.emails.some(
+    (mail) =>
+      day - mail.day < 10 &&
+      (mail.sender === "Corredor do escritório" ||
+        mail.subject === "Papo rápido sobre pacote e reconhecimento" ||
+        mail.subject === "Pequeno incidente (já quase resolvido)"),
+  );
+  if (!recentDrama) {
+    const drama = stepTeamDrama({
+      team: next.team,
+      rivalNames: next.bots.filter((bot) => bot.active).map((bot) => bot.name),
+      day,
+      rng: next.rng,
+    });
+    if (drama) {
+      next = {
+        ...next,
+        reputation: clamp(next.reputation + drama.reputationDelta, 0, 100),
+      };
+      next = pushMail(
+        next,
+        { sender: drama.sender, subject: drama.subject, body: drama.body },
+        { kind: drama.kind === "estagiario" ? "warning" : "info", category: "equipe" },
+      );
+      next = pushLog(next, drama.kind === "estagiario" ? "warning" : "info", drama.logText);
+      notices.push({
+        tone: drama.kind === "estagiario" ? "warning" : "info",
+        title: drama.subject,
+        text: drama.sender,
+        eventId: null,
+      });
+    }
+  }
+
   next = {
     ...next,
     campaigns: next.campaigns.filter((campaign) => campaign.endsDay > day + 1),
     modifiers: next.modifiers.filter((modifier) => modifier.untilDay > day + 1),
+    marketTactics: {
+      ...next.marketTactics,
+      intel: next.marketTactics.intel.filter((item) => item.expiresDay > day),
+      counterCampaigns: next.marketTactics.counterCampaigns.filter((item) => item.untilDay > day),
+    },
   };
 
   const hq = headquartersRegion(company.city);
@@ -1233,10 +1319,97 @@ function noticesFor(
   return { notices, noticeId };
 }
 
+function buildDailyMoment(
+  state: GameData,
+  prevMinute: number,
+  nextMinute: number,
+  nextId: number,
+): OfficeMoment | null {
+  if (!state.company || state.day < 2 || nextMinute >= END) return null;
+  const seed = (state.seed ^ Math.imul(state.day, 2654435761) ^ 0x2f6e2b1) >>> 0 || 1;
+  const roll1 = rngNext(seed);
+  if (roll1.value > 0.65) return null;
+  const spawnMinute = 560 + Math.floor(rngNext(roll1.state).value * 320);
+  if (prevMinute >= spawnMinute || nextMinute < spawnMinute) return null;
+
+  const dailyRev = Math.max(1_500, Math.round(monthlyRevenue(state) / 30));
+  const kindIndex = (state.day + state.seed) % 4;
+  if (kindIndex === 0) {
+    const bonus = Math.max(800, Math.round(dailyRev * 0.25));
+    return {
+      id: nextId,
+      kind: "cafezinho",
+      title: "Cafezinho B2B no corredor",
+      detail: "Cliente pediu proposta expressa para fechar ainda hoje.",
+      rewardHint: `+${money(bonus)} · +1 rep`,
+      area: "comercial",
+      expiresMinute: Math.min(END - 10, spawnMinute + 95),
+      cashDelta: bonus,
+      reputationDelta: 1,
+      moraleDelta: 0,
+    };
+  }
+  if (kindIndex === 1) {
+    return {
+      id: nextId,
+      kind: "incidente",
+      title: "Ajuste rápido na operação",
+      detail: "Fila começou a subir; destrave a prioridade sem pausar o dia.",
+      rewardHint: "+1 rep · +2 moral",
+      area: "operacoes",
+      expiresMinute: Math.min(END - 10, spawnMinute + 95),
+      cashDelta: 0,
+      reputationDelta: 1,
+      moraleDelta: 2,
+    };
+  }
+  if (kindIndex === 2) {
+    const bonus = Math.max(1_200, Math.round(dailyRev * 0.35));
+    return {
+      id: nextId,
+      kind: "vip",
+      title: "Ligação de conta VIP",
+      detail: "Pedido adicional de última hora aguardando seu OK direto.",
+      rewardHint: `+${money(bonus)}`,
+      area: "atendimento",
+      expiresMinute: Math.min(END - 10, spawnMinute + 95),
+      cashDelta: bonus,
+      reputationDelta: 0,
+      moraleDelta: 1,
+    };
+  }
+  return {
+    id: nextId,
+    kind: "clima",
+    title: "Papo de 2 min na copa",
+    detail: "A equipe está reunida no café — passe lá para reconhecer a entrega.",
+    rewardHint: "+3 moral",
+    area: "dev",
+    expiresMinute: Math.min(END - 10, spawnMinute + 95),
+    cashDelta: 0,
+    reputationDelta: 0,
+    moraleDelta: 3,
+  };
+}
+
 function applyStep(prev: GameState, step: Step): Partial<GameState> {
+  const nextMinute = step.state.minute;
+  const resetMoments = step.state.summary || step.state.day !== prev.day;
+  let moments = resetMoments ? [] : prev.moments.filter((item) => item.expiresMinute >= nextMinute);
+  let momentId = prev.momentId;
+  if (!resetMoments && nextMinute > prev.minute && moments.length === 0) {
+    const spawned = buildDailyMoment(step.state, prev.minute, nextMinute, momentId);
+    if (spawned) {
+      moments = [spawned];
+      momentId += 1;
+      playSound("moment");
+    }
+  }
   return {
     ...step.state,
     ...noticesFor(prev, step.state, step.notices),
+    moments,
+    momentId,
     weekReport: step.weekReport ?? null,
     boardMeeting: step.boardMeeting ?? null,
     yearReview: step.yearReview ?? null,
@@ -1311,23 +1484,28 @@ export const useGame = create<GameState>((set) => ({
   valuationHistory: [],
   insolvency: emptyInsolvency(),
   goalState: emptyGoalState(0),
+  seed: 4821,
+  marketTactics: emptyMarketTactics(),
   notices: [],
   noticeId: 1,
+  moments: [],
+  momentId: 1,
   weekReport: null,
   boardMeeting: null,
   yearReview: null,
   phaseCutscene: null,
   recoveryDialog: false,
-  start: (company) => {
+  start: (company, customSeed) => {
     const real = realCompanyById(company.realCompanyId);
     const product = createProduct(company.sector, company.realCompanyId);
     const source = funding[company.funding] ?? funding[0]!;
     const loans = initialLoans(company);
+    const seed = normalizeChallengeSeed(customSeed ?? Date.now());
     const created = createBots(
       company.sector,
       company.difficulty,
       headquartersRegion(company.city).id,
-      rngSeed(Date.now()),
+      rngSeed(seed),
     );
     const team = defaultTeam(company, created.rng);
     const phase = real
@@ -1420,8 +1598,12 @@ export const useGame = create<GameState>((set) => ({
       valuationHistory: [],
       insolvency: emptyInsolvency(),
       goalState: emptyGoalState(real?.annualRevenue ?? 0),
+      seed,
+      marketTactics: emptyMarketTactics(),
       notices: [],
       noticeId: 1,
+      moments: [],
+      momentId: 1,
       weekReport: null,
       boardMeeting: null,
       yearReview: null,
@@ -1434,6 +1616,7 @@ export const useGame = create<GameState>((set) => ({
       ...data,
       speed: 0,
       notices: [],
+      moments: [],
       weekReport: null,
       boardMeeting: null,
       yearReview: null,
@@ -1873,6 +2056,234 @@ export const useGame = create<GameState>((set) => ({
         ),
         [],
       );
+    }),
+  spyBot: (botId) =>
+    set((state) => {
+      if (!state.company || state.summary || isOver(state)) return state;
+      const bot = state.bots.find((item) => item.id === botId && item.active);
+      if (!bot) return state;
+      const rev = monthlyRevenue(state);
+      const cost = spyCostFor(rev);
+      if (state.cash < cost) return state;
+      const hq = headquartersRegion(state.company.city);
+      const config = economyFor(state.company.sector, state.company.realCompanyId);
+      const staff = staffingFor(
+        state.product,
+        state.team,
+        state.morale,
+        branchLevels(state),
+        state.day,
+      );
+      const shares = marketShares({
+        bots: state.bots,
+        regionId: hq.id,
+        elasticity: config.elasticity,
+        b2bShare: config.b2bShare,
+        regionCompetition: hq.competition,
+        player: {
+          b2b: profileAttraction(
+            "b2b",
+            state.company,
+            state.product,
+            state.reputation,
+            staff.qualityBonus,
+          ),
+          b2c: profileAttraction(
+            "b2c",
+            state.company,
+            state.product,
+            state.reputation,
+            staff.qualityBonus,
+          ),
+        },
+        counterCampaigns: state.marketTactics.counterCampaigns,
+        day: state.day,
+      });
+      const report = spyOnBot(bot, state.day, shares.bots[bot.id] ?? 0, state.rng);
+      const intel = [...state.marketTactics.intel.filter((item) => item.botId !== bot.id), report];
+      let next: GameData = {
+        ...state,
+        cash: state.cash - cost,
+        marketTactics: {
+          ...state.marketTactics,
+          intel,
+          espionageCount: state.marketTactics.espionageCount + 1,
+          lastActionDay: { ...state.marketTactics.lastActionDay, [`spy:${bot.id}`]: state.day },
+        },
+      };
+      next = pushMail(
+        next,
+        {
+          sender: "Inteligência de Mercado",
+          subject: `Dossiê confidencial: ${bot.name}`,
+          body: `Saúde estimada: ${report.health}. Próximo movimento provável: ${report.nextMove} ${report.vulnerableToMA ? "Janela aberta para proposta de aquisição (M&A) com 12% de desconto." : "Estrutura resistente a M&A no momento."}`,
+        },
+        { kind: "info", category: "noticia" },
+      );
+      next = pushLog(
+        next,
+        "info",
+        `Consultoria levantou dossiê sobre ${bot.name} (−${money(cost)})`,
+      );
+      return checkAchievements(next, []);
+    }),
+  counterBot: (botId) =>
+    set((state) => {
+      if (!state.company || state.summary || isOver(state)) return state;
+      const bot = state.bots.find((item) => item.id === botId && item.active);
+      if (!bot) return state;
+      const lastDay = state.marketTactics.lastActionDay[`counter:${bot.id}`];
+      if (lastDay !== undefined && state.day - lastDay < COUNTER_COOLDOWN_DAYS) return state;
+      const cost = counterCostFor(monthlyRevenue(state));
+      if (state.cash < cost) return state;
+      const campaign = counterAttackBot(bot.id, state.day);
+      const counterCampaigns = [
+        ...state.marketTactics.counterCampaigns.filter((item) => item.botId !== bot.id),
+        campaign,
+      ];
+      let next: GameData = {
+        ...state,
+        cash: state.cash - cost,
+        marketTactics: {
+          ...state.marketTactics,
+          counterCampaigns,
+          counterCount: state.marketTactics.counterCount + 1,
+          lastActionDay: { ...state.marketTactics.lastActionDay, [`counter:${bot.id}`]: state.day },
+        },
+      };
+      next = addTimeline(
+        next,
+        "mercado",
+        `Contra-ataque sobre ${bot.name}`,
+        `Campanha comercial focada reduz a tração da ${bot.name} por 20 dias.`,
+      );
+      next = pushLog(
+        next,
+        "finance",
+        `Contra-ataque lançado contra ${bot.name} por 20 dias (−${money(cost)})`,
+      );
+      return checkAchievements(next, []);
+    }),
+  acquireBot: (botId) =>
+    set((state) => {
+      if (!state.company || state.summary || isOver(state)) return state;
+      const bot = state.bots.find((item) => item.id === botId && item.active);
+      if (!bot) return state;
+      const hq = headquartersRegion(state.company.city);
+      const config = economyFor(state.company.sector, state.company.realCompanyId);
+      const staff = staffingFor(
+        state.product,
+        state.team,
+        state.morale,
+        branchLevels(state),
+        state.day,
+      );
+      const shares = marketShares({
+        bots: state.bots,
+        regionId: hq.id,
+        elasticity: config.elasticity,
+        b2bShare: config.b2bShare,
+        regionCompetition: hq.competition,
+        player: {
+          b2b: profileAttraction(
+            "b2b",
+            state.company,
+            state.product,
+            state.reputation,
+            staff.qualityBonus,
+          ),
+          b2c: profileAttraction(
+            "b2c",
+            state.company,
+            state.product,
+            state.reputation,
+            staff.qualityBonus,
+          ),
+        },
+        counterCampaigns: state.marketTactics.counterCampaigns,
+        day: state.day,
+      });
+      const intel = state.marketTactics.intel.find((item) => item.botId === bot.id);
+      const check = acquisitionCheck({
+        bot,
+        share: shares.bots[bot.id] ?? 0,
+        monthlyRevenue: monthlyRevenue(state),
+        intel,
+        day: state.day,
+      });
+      if (!check.eligible || state.cash < check.price) return state;
+      const { bots, acquired } = acquireBotInList(state.bots, bot.id, state.day);
+      if (!acquired) return state;
+      playSound("cashRegister");
+      let next: GameData = {
+        ...state,
+        cash: state.cash - check.price,
+        bots,
+        reputation: clamp(state.reputation + 4, 0, 100),
+        modifiers: [
+          ...state.modifiers,
+          {
+            id: state.modifierId,
+            label: `Carteira da ${acquired.name}`,
+            untilDay: state.day + 45,
+            demandPct: 0.14,
+            capacityPct: 0,
+            costPct: 0,
+          },
+        ],
+        modifierId: state.modifierId + 1,
+        marketTactics: {
+          ...state.marketTactics,
+          intel: state.marketTactics.intel.filter((item) => item.botId !== acquired.id),
+          counterCampaigns: state.marketTactics.counterCampaigns.filter(
+            (item) => item.botId !== acquired.id,
+          ),
+          acquisitions: state.marketTactics.acquisitions + 1,
+        },
+      };
+      next = addTimeline(
+        next,
+        "mercado",
+        `Aquisição (M&A): ${acquired.name}`,
+        `Carteira incorporada por ${money(check.price)}. Reputação +4 e demanda +14% por 45 dias.`,
+      );
+      next = pushMail(
+        next,
+        {
+          sender: "M&A & Estratégia",
+          subject: `Aquisição da ${acquired.name} concluída`,
+          body: `O contrato foi assinado por ${money(check.price)}. A ${acquired.name} saiu do mercado e a carteira ativa migra para a ${state.company.name} com impulso de +14% na demanda pelos próximos 45 dias.`,
+        },
+        { kind: "finance", category: "noticia" },
+      );
+      next = pushLog(
+        next,
+        "finance",
+        `M&A concluído: ${acquired.name} adquirida por ${money(check.price)}`,
+      );
+      return checkAchievements(next, []);
+    }),
+  resolveMoment: (momentId) =>
+    set((state) => {
+      if (!state.company || state.summary || isOver(state)) return state;
+      const moment = state.moments.find((item) => item.id === momentId);
+      if (!moment) return state;
+      playSound(moment.cashDelta > 0 ? "cashRegister" : "moment");
+      const next: GameData = {
+        ...state,
+        cash: state.cash + moment.cashDelta,
+        reputation: clamp(state.reputation + moment.reputationDelta, 0, 100),
+        morale: clamp(state.morale + moment.moraleDelta, 0, 100),
+      };
+      const logged = pushLog(
+        next,
+        moment.cashDelta > 0 ? "sale" : "info",
+        `${moment.title} (${moment.rewardHint})`,
+      );
+      return {
+        ...logged,
+        moments: state.moments.filter((item) => item.id !== momentId),
+      };
     }),
   dismissNotice: (id) =>
     set((state) => ({ notices: state.notices.filter((notice) => notice.id !== id) })),

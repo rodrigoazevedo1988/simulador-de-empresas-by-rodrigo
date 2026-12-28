@@ -731,4 +731,208 @@ html{scroll-behavior:smooth}
   .game-scene:has(.hq-floor-bar) .office-note{top:42px;bottom:auto}
 }
 
+/* Sinais visuais de humor no SVG isométrico */
+@keyframes personCloudFloat{
+  0%,100%{opacity:.9;transform:translateY(0)}
+  50%{opacity:.68;transform:translateY(-2px)}
+}
+@keyframes personCoffeePulse{
+  0%,100%{opacity:.95}
+  50%{opacity:.62}
+}
+.person-cloud-cue ellipse,.person-cloud-cue path{animation:personCloudFloat 3.4s ease-in-out infinite}
+.person-coffee-cue path{animation:personCoffeePulse 2.8s ease-in-out infinite}
 
+/* Oportunidades ao vivo durante o expediente (Juice) */
+.office-moments{
+  position:absolute;top:18px;right:16px;z-index:6;
+  display:flex;flex-direction:column;gap:8px;width:min(296px,calc(100% - 32px));
+  pointer-events:none;
+}
+.office-moment-card{
+  pointer-events:auto;
+  display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:10px;
+  padding:10px 12px;border-radius:6px;text-align:left;cursor:pointer;
+  background:color-mix(in oklch,var(--card) 94%,transparent);
+  border:1px solid color-mix(in oklch,var(--primary) 52%,var(--border));
+  box-shadow:0 12px 28px rgba(0,0,0,.48);backdrop-filter:blur(10px);
+  color:var(--foreground);
+  transition:transform .16s ease,border-color .16s ease,background .16s ease;
+}
+.office-moment-card:hover{
+  transform:translateY(-2px);
+  border-color:var(--primary);
+  background:color-mix(in oklch,var(--primary) 12%,var(--card));
+}
+.office-moment-icon{color:var(--primary);flex-shrink:0}
+.office-moment-card>div{min-width:0}
+.office-moment-card strong{
+  display:block;font-size:12px;font-weight:600;color:var(--foreground);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.office-moment-card small{
+  display:block;font-size:10.5px;color:var(--muted-foreground);margin-top:2px;line-height:1.35;
+}
+.office-moment-reward{
+  font-family:'IBM Plex Mono',monospace;font-size:10.5px;font-weight:600;
+  color:var(--primary);white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+
+/* Traço individual no Cartão do Funcionário */
+.person-trait-box{
+  margin-top:12px;padding:12px 14px;border-radius:5px;
+  border:1px solid color-mix(in oklch,var(--primary) 38%,var(--border));
+  background:color-mix(in oklch,var(--background) 62%,transparent);
+}
+.person-trait-box strong{display:block;font-size:13px;color:var(--primary);margin-bottom:3px}
+.person-trait-box p{margin:0 0 8px;font-size:12px;line-height:1.45;color:var(--foreground)}
+.person-trait-notes{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
+  padding-top:8px;border-top:1px solid color-mix(in oklch,var(--border) 75%,transparent);
+  font-size:11px;line-height:1.4;color:var(--muted-foreground);
+}
+.person-trait-notes span:first-child{color:#93c5ab}
+.person-trait-notes span:last-child{color:#eab372}
+
+/* Janela Mercado — ações competitivas (Espionar, Contra-atacar, M&A) */
+.ranking-item{
+  border:1px solid var(--border);border-radius:7px;overflow:hidden;
+  background:color-mix(in oklch,var(--background) 45%,transparent);
+}
+.ranking-item.me{
+  border-color:color-mix(in oklch,var(--primary) 45%,var(--border));
+  background:color-mix(in oklch,var(--primary) 5%,transparent);
+}
+.ranking-item.gone{opacity:.58}
+.ranking-item>.ranking-row{border:0;border-radius:0;background:transparent}
+.rival-tactics{
+  display:flex;flex-direction:column;gap:8px;
+  padding:8px 10px 10px;
+  border-top:1px solid color-mix(in oklch,var(--border) 75%,transparent);
+  background:color-mix(in oklch,var(--card) 55%,transparent);
+}
+.rival-intel-line{
+  display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;
+  font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--foreground);
+  font-variant-numeric:tabular-nums;
+}
+.rival-intel-line strong{color:var(--primary);font-weight:600;letter-spacing:.04em}
+.rival-actions-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.rival-action-btn{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:5px 9px!important;height:auto!important;font-size:10.5px!important;
+  font-variant-numeric:tabular-nums;
+}
+.rival-action-btn.accent{
+  border-color:color-mix(in oklch,var(--primary) 58%,var(--border))!important;
+  color:var(--primary)!important;
+  background:color-mix(in oklch,var(--primary) 10%,transparent)!important;
+}
+.rival-action-btn.accent:hover:not(:disabled){
+  background:color-mix(in oklch,var(--primary) 18%,transparent)!important;
+}
+.rival-ma-confirm{
+  padding:10px 12px;border-radius:5px;
+  border:1px solid color-mix(in oklch,var(--primary) 48%,var(--border));
+  background:color-mix(in oklch,var(--background) 84%,transparent);
+}
+.rival-ma-confirm p{margin:0 0 8px;font-size:11.5px;line-height:1.45;color:var(--foreground)}
+.rival-ma-confirm-actions{display:flex;justify-content:flex-end;gap:8px}
+
+/* Falas do Conselho (sátira executiva Faria Lima) */
+.board-quotes{
+  display:flex;flex-direction:column;gap:8px;margin-top:12px;
+}
+.board-quote-item{
+  margin:0;padding:10px 12px;border-radius:5px;text-align:left;
+  border:1px solid color-mix(in oklch,var(--border) 90%,transparent);
+  background:color-mix(in oklch,var(--background) 62%,transparent);
+}
+.board-quote-item p{
+  margin:0 0 5px;font-family:'Fraunces',Georgia,serif;font-style:italic;
+  font-size:12.5px;line-height:1.48;color:var(--foreground);
+}
+.board-quote-item footer{
+  font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.04em;
+  color:var(--primary);
+}
+
+/* Faixa de código de desafio + download PNG */
+.share-card-strip{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 14px;
+  margin-top:14px;padding:12px 14px;border-radius:6px;text-align:left;
+  border:1px solid color-mix(in oklch,var(--primary) 35%,var(--border));
+  background:color-mix(in oklch,var(--background) 70%,transparent);
+}
+.share-card-strip.compact{margin-top:0;margin-bottom:12px;padding:10px 12px}
+.share-seed-meta{display:flex;flex-direction:column;gap:3px;min-width:0}
+.share-seed-meta small{
+  font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.1em;
+  color:var(--muted-foreground);
+}
+.share-seed-meta code{
+  font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;
+  color:var(--primary);letter-spacing:.03em;word-break:break-all;
+}
+.share-card-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+
+/* Aba Desafio / Código no NewGame */
+.challenge-panel{display:flex;flex-direction:column;gap:14px;margin-top:8px}
+.weekly-challenge-card{
+  display:flex;flex-direction:column;gap:8px;padding:15px;border-radius:7px;
+  border:1px solid color-mix(in oklch,var(--primary) 48%,var(--border));
+  background:color-mix(in oklch,var(--primary) 7%,var(--background));
+}
+.weekly-challenge-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+}
+.weekly-challenge-head span{
+  font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;
+  color:var(--primary);text-transform:uppercase;
+}
+.weekly-challenge-head code{
+  font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--foreground);
+  padding:2px 7px;border-radius:4px;border:1px solid var(--border);
+  background:var(--background);
+}
+.weekly-challenge-card strong{
+  font-family:'Fraunces',Georgia,serif;font-size:18px;color:var(--foreground);
+}
+.weekly-challenge-card p{
+  margin:0;font-size:12px;line-height:1.5;color:var(--muted-foreground);
+}
+.challenge-code-entry{
+  display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:7px;
+  border:1px solid var(--border);background:var(--background);
+}
+.challenge-code-entry label{
+  font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--muted-foreground);
+}
+.challenge-decoded{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;
+  padding:9px 11px;border-radius:5px;font-size:12px;margin:2px 0 0;
+}
+.challenge-decoded.ok{
+  border:1px solid color-mix(in oklch,#73a58c 45%,var(--border));
+  background:color-mix(in oklch,#73a58c 10%,transparent);
+  color:#a8d5be;
+}
+.challenge-decoded.error{
+  border:1px solid color-mix(in oklch,var(--destructive) 50%,var(--border));
+  background:color-mix(in oklch,var(--destructive) 10%,transparent);
+  color:#f29b9b;
+}
+
+@media(max-width:740px){
+  .game-mode-switch{flex-wrap:wrap}
+  .office-moments{top:12px;right:12px;width:min(244px,calc(100% - 24px))}
+  .person-trait-notes{grid-template-columns:1fr}
+  .share-card-strip{flex-direction:column;align-items:stretch}
+  .share-card-actions{justify-content:flex-start}
+}
+
+@media(prefers-reduced-motion:reduce){
+  .person-cloud-cue ellipse,.person-cloud-cue path,.person-coffee-cue path{animation:none}
+  .office-moment-card{transition:none}
+}

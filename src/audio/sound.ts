@@ -1,6 +1,15 @@
 // Sons sintetizados com Web Audio: sem arquivos de áudio. A preferência fica no localStorage.
 
-export type SoundKind = "sale" | "click" | "mail" | "alert" | "crisis" | "day" | "achievement";
+export type SoundKind =
+  | "sale"
+  | "cashRegister"
+  | "moment"
+  | "click"
+  | "mail"
+  | "alert"
+  | "crisis"
+  | "day"
+  | "achievement";
 
 const KEY = "simulador-de-empresas:som";
 const listeners = new Set<() => void>();
@@ -68,6 +77,15 @@ function tone(input: {
 
 const recipes: Record<SoundKind, () => void> = {
   sale: () => tone({ frequency: 880, duration: 0.07, type: "triangle", gain: 0.02 }),
+  cashRegister: () => {
+    tone({ frequency: 1318, duration: 0.08, type: "triangle", gain: 0.032 });
+    tone({ frequency: 1976, duration: 0.14, type: "sine", gain: 0.036, delay: 0.055 });
+    tone({ frequency: 2637, duration: 0.22, type: "sine", gain: 0.022, delay: 0.07 });
+  },
+  moment: () => {
+    tone({ frequency: 740, duration: 0.08, type: "sine", gain: 0.028 });
+    tone({ frequency: 1108, duration: 0.14, type: "triangle", gain: 0.032, delay: 0.07 });
+  },
   click: () => tone({ frequency: 520, duration: 0.05, type: "square", gain: 0.012 }),
   mail: () => {
     tone({ frequency: 660, duration: 0.1, gain: 0.035 });

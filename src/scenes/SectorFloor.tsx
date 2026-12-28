@@ -1,6 +1,12 @@
 import { memo } from "react";
-import { areaById, MAX_FIGURES_PER_SECTOR, roleLabels, type AreaId } from "@/config/team";
-import type { Person, SectorMetrics, SectorStatus } from "@/engine/people";
+import {
+  areaById,
+  MAX_FIGURES_PER_SECTOR,
+  roleLabels,
+  traitDetails,
+  type AreaId,
+} from "@/config/team";
+import { personMoodCue, type Person, type SectorMetrics, type SectorStatus } from "@/engine/people";
 import type { WindowLighting } from "./lighting";
 
 export const AREA_SHIRT_TONE: Record<AreaId, string> = {
@@ -26,6 +32,7 @@ export type HoverInfo = {
   role: string;
   area: string;
   morale?: number;
+  trait?: string | undefined;
   x: number;
   y: number;
 };
@@ -58,11 +65,14 @@ export const PersonFigure = memo(function PersonFigure({
   onHover,
 }: FigureProps) {
   const isLeader = person?.role === "lider";
-  const isLowMorale = person ? person.morale < 40 : false;
+  const moodCue = person ? personMoodCue(person) : "calmo";
   const clickable = Boolean(person && onSelect);
   const areaName = person ? areaById(person.area).name : "";
   const roleLabel = person ? (person.isManager ? "Gestor do setor" : roleLabels[person.role]) : "";
-  const label = person ? `${person.name} · ${roleLabel} · ${areaName}` : sampleLabel;
+  const traitLabel = person?.trait ? traitDetails[person.trait].label : undefined;
+  const label = person
+    ? `${person.name} · ${roleLabel} · ${areaName}${traitLabel ? ` · ${traitLabel}` : ""}`
+    : sampleLabel;
 
   const handleEnter = () => {
     if (!onHover) return;
@@ -72,6 +82,7 @@ export const PersonFigure = memo(function PersonFigure({
         role: roleLabel,
         area: areaName,
         morale: Math.round(person.morale),
+        trait: traitLabel,
         x,
         y,
       });
@@ -149,9 +160,76 @@ export const PersonFigure = memo(function PersonFigure({
             />
           </g>
         )}
-        {isLowMorale && (
-          <circle cx="13" cy="-54" r="4" fill="#d46a6a" stroke="#181715" strokeWidth="1.2" />
+        {moodCue === "nuvem" && (
+          <g className="person-cloud-cue" transform={`translate(0 ${isLeader ? -79 : -69})`}>
+            <path
+              d="M-11 2a6 6 0 0 1 1-11.5 7 7 0 0 1 13-1 5.5 5.5 0 0 1 6 5.5 5 5 0 0 1-5 7Z"
+              fill="#6e6b66"
+              stroke="#181715"
+              strokeWidth="1.2"
+            />
+            <path
+              d="M-5 4l-1.5 4M1 4l-1.5 4M7 4l-1.5 4"
+              stroke="#b8b2a6"
+              strokeWidth="1.2"
+              strokeLinecap="round"
+            />
+          </g>
         )}
+        {moodCue === "cafe" && (
+          <g className="person-coffee-cue" transform="translate(15 -42)">
+            <rect
+              x="-4"
+              y="-4"
+              width="9"
+              height="9"
+              rx="2"
+              fill="#c9a45c"
+              stroke="#181715"
+              strokeWidth="1"
+            />
+            <path d="M5-2c3 0 3 5 0 5" fill="none" stroke="#c9a45c" strokeWidth="1.4" />
+            <path
+              d="M-1-7c-1-2 1-3 0-5M3-7c-1-2 1-3 0-5"
+              fill="none"
+              stroke="#ece7dc"
+              strokeWidth="1"
+              strokeLinecap="round"
+              opacity="0.85"
+            />
+          </g>
+        )}
+      </g>
+    </g>
+  );
+});
+
+/** Caixas empilhadas e papéis acumulados indicando gargalo operacional / demanda reprimida. */
+export const BottleneckClutter = memo(function BottleneckClutter({
+  x,
+  y,
+  scale = 1,
+}: {
+  x: number;
+  y: number;
+  scale?: number;
+}) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${scale})`} pointerEvents="none">
+      <ellipse cx="4" cy="18" rx="34" ry="12" fill="var(--scene-shadow)" opacity="0.38" />
+      {/* Caixa base */}
+      <path d="M-24 2 0-10 24 2 0 14Z" fill="#b8845a" stroke="#181715" strokeWidth="1" />
+      <path d="M-24 2v14L0 28V14Z" fill="#8f6342" />
+      <path d="M0 14v14L24 16V2Z" fill="#704c31" />
+      {/* Caixa empilhada torta */}
+      <path d="M-14-12 6-22 24-13 4-3Z" fill="#c9a45c" stroke="#181715" strokeWidth="1" />
+      <path d="M-14-12v13L4 10V-3Z" fill="#9c7a3e" />
+      <path d="M4-3v13L24 0v-13Z" fill="#7c5f2f" />
+      {/* Pilha de papéis ao lado */}
+      <g transform="translate(30 8)">
+        <path d="M-10 0 2-6 12-1 0 5Z" fill="#ece7dc" />
+        <path d="M-9-4 3-10 13-5 1 1Z" fill="#ded8cc" />
+        <path d="M-11-8 1-14 11-9-1-3Z" fill="#f2ede4" />
       </g>
     </g>
   );
@@ -617,6 +695,9 @@ export const DedicatedSectorFloor = memo(function DedicatedSectorFloor({
 
       {/* Mobília específica do setor */}
       <SectorArchitecturalProps area={area} opsOverloaded={opsOverloaded} />
+      {(metrics?.status === "sobrecarregado" || metrics?.status === "crise") && (
+        <BottleneckClutter x={228} y={472} scale={0.95} />
+      )}
 
       {/* Mesas e figuras (até 12 por setor) */}
       {FLOOR_SEATS.slice(0, Math.min(maxVisible, figureCount)).map((slot, index) => {

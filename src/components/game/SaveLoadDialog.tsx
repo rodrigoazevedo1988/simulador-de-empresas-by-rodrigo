@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Download, HardDrive, Trash2, Upload } from "lucide-react";
+import { Check, Copy, Download, HardDrive, Trash2, Upload } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { money } from "@/config/game";
 import { compactMoney, realCompanyById } from "@/config/realCompanies";
+import { encodeChallengeCode } from "@/engine/challenges";
 import { useGame } from "@/store/game";
 import {
   deleteSlot,
@@ -37,7 +38,14 @@ export function SaveLoadDialog({ open, onOpenChange, mode, onLoaded }: Props) {
   const [autosave, setAutosave] = useState<SaveFile | null>(() => readAutosave());
   const [status, setStatus] = useState<Status | null>(null);
   const [pending, setPending] = useState<string | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const currentCompany = useGame((s) => s.company);
+  const currentSeed = useGame((s) => s.seed);
+  const challengeCode =
+    mode === "game" && currentCompany
+      ? encodeChallengeCode({ company: currentCompany, seed: currentSeed })
+      : null;
 
   useEffect(() => {
     if (!open) return;
@@ -116,6 +124,26 @@ export function SaveLoadDialog({ open, onOpenChange, mode, onLoaded }: Props) {
             ? "O autosave guarda o fim de cada dia. Use os slots para guardar capítulos separados ou exporte um arquivo."
             : "Continue de onde parou ou abra um dos três slots manuais."}
         </DialogDescription>
+        {challengeCode && (
+          <div className="share-card-strip compact">
+            <div className="share-seed-meta">
+              <small>SEMENTE DESTA PARTIDA</small>
+              <code>{challengeCode}</code>
+            </div>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => {
+                void navigator.clipboard?.writeText(challengeCode);
+                setCopiedCode(true);
+                window.setTimeout(() => setCopiedCode(false), 2000);
+              }}
+            >
+              {copiedCode ? <Check size={14} /> : <Copy size={14} />}
+              {copiedCode ? "Copiado" : "Copiar código"}
+            </button>
+          </div>
+        )}
         <div className="save-list">
           <SaveRow
             label="Autosave"

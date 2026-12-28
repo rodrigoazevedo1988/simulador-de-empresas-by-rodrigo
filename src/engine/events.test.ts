@@ -37,11 +37,11 @@ beforeEach(() => {
 });
 
 describe("Catálogo de eventos", () => {
-  it("tem entre 40 e 60 eventos válidos, com ids únicos e 2 a 4 escolhas", () => {
+  it("tem entre 40 e 80 eventos válidos, com ids únicos e 2 a 4 escolhas", () => {
     const ids = eventCatalog.map((event) => event.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(eventCatalog.length).toBeGreaterThanOrEqual(40);
-    expect(eventCatalog.length).toBeLessThanOrEqual(60);
+    expect(eventCatalog.length).toBeLessThanOrEqual(80);
     for (const event of eventCatalog) {
       expect(event.choices.length).toBeGreaterThanOrEqual(2);
       expect(event.choices.length).toBeLessThanOrEqual(4);

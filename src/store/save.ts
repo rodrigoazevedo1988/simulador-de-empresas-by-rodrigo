@@ -2,9 +2,10 @@ import { z } from "zod";
 import type { Company } from "@/config/game";
 import type { Effect, EventCategory } from "@/config/events";
 import { headquartersRegion } from "@/config/regions";
-import type { Bot } from "@/engine/bots";
-import { createBots } from "@/engine/bots";
+import type { Bot, CounterCampaign, MarketIntel, MarketTacticsState } from "@/engine/bots";
+import { createBots, emptyMarketTactics } from "@/engine/bots";
 import type { Branch } from "@/engine/branches";
+import { normalizeChallengeSeed } from "@/engine/challenges";
 import type { MonthRecord } from "@/engine/cycles";
 import type { ProductState, RegionResult, TodayEconomy } from "@/engine/economy";
 import type { Loan, MonthStatement, MonthTotals } from "@/engine/finance";
@@ -17,6 +18,7 @@ import type { Modifier } from "@/engine/modifiers";
 import {
   defaultTeam,
   generatePeopleFromHeadcount,
+  pickTraitForPerson,
   totalPeople,
   type DepartureRecord,
   type Person,
@@ -27,7 +29,7 @@ import type { Speed } from "@/engine/time";
 import { realCompanyById } from "@/config/realCompanies";
 
 export const SAVE_APP_ID = "simulador-de-empresas";
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 export type LogEntry = {
   id: number;
@@ -100,7 +102,8 @@ export type TimelineKind =
   | "recuperacao"
   | "falencia"
   | "meta"
-  | "equipe";
+  | "equipe"
+  | "mercado";
 
 export type TimelineEntry = {
   id: number;
@@ -191,6 +194,10 @@ export type GameData = {
   valuationHistory: ValuationPoint[];
   insolvency: InsolvencyState;
   goalState: GoalState;
+  /** Semente inicial determinística usada para gerar o código compartilhável de desafio. */
+  seed: number;
+  /** Inteligência competitiva, contra-ataques ativos e aquisições (M&A). */
+  marketTactics: MarketTacticsState;
 };
 
 // Cada schema é anotado com o tipo do motor: se um campo novo entrar no estado e não no
@@ -332,6 +339,13 @@ const headcountSchema = z.object({
 
 const personRoleSchema = z.enum(["junior", "pleno", "senior", "lider"]);
 const personReasonSchema = z.enum(["salario", "carga", "lideranca", "carreira"]);
+const personTraitSchema = z.enum([
+  "estagiario-proativo",
+  "senior-estrela",
+  "veterano-pragmatico",
+  "relacionamento",
+  "articulador",
+]);
 
 const personSchema: z.ZodType<Person> = z.object({
   id: z.number(),
@@ -346,6 +360,7 @@ const personSchema: z.ZodType<Person> = z.object({
   concern: personReasonSchema.nullable(),
   transferredUntilDay: z.number().nullable(),
   isManager: z.boolean(),
+  trait: personTraitSchema.nullable(),
 });
 
 const departureSchema: z.ZodType<DepartureRecord> = z.object({
@@ -459,6 +474,30 @@ const botSchema: z.ZodType<Bot> = z.object({
   active: z.boolean(),
   enteredDay: z.number(),
   exitedDay: z.number().nullable(),
+  acquiredByPlayer: z.boolean().optional(),
+});
+
+const marketIntelSchema: z.ZodType<MarketIntel> = z.object({
+  botId: z.string(),
+  expiresDay: z.number(),
+  health: z.enum(["solida", "pressionada", "fragil"]),
+  nextMove: z.string(),
+  vulnerableToMA: z.boolean(),
+});
+
+const counterCampaignSchema: z.ZodType<CounterCampaign> = z.object({
+  botId: z.string(),
+  untilDay: z.number(),
+  penalty: z.number(),
+});
+
+const marketTacticsSchema: z.ZodType<MarketTacticsState> = z.object({
+  intel: z.array(marketIntelSchema),
+  counterCampaigns: z.array(counterCampaignSchema),
+  acquisitions: z.number(),
+  espionageCount: z.number(),
+  counterCount: z.number(),
+  lastActionDay: z.record(z.string(), z.number()),
 });
 
 const branchSchema: z.ZodType<Branch> = z.object({
@@ -492,6 +531,7 @@ const timelineSchema = z.object({
     "falencia",
     "meta",
     "equipe",
+    "mercado",
   ]),
   title: z.string(),
   detail: z.string(),
@@ -598,6 +638,8 @@ const gameDataObject = z.object({
   valuationHistory: z.array(valuationSchema),
   insolvency: insolvencySchema,
   goalState: goalStateSchema,
+  seed: z.number(),
+  marketTactics: marketTacticsSchema,
 });
 
 export const gameDataSchema: z.ZodType<GameData> = gameDataObject;
@@ -747,10 +789,52 @@ function version5Defaults(state: Record<string, unknown>): Record<string, unknow
   };
 }
 
+/** Campos que entraram na versão 6: traços individuais, seed compartilhável e táticas de mercado (espionagem/M&A). */
+function version6Defaults(state: Record<string, unknown>): Record<string, unknown> {
+  const rng = typeof state["rng"] === "number" ? state["rng"] : 4821;
+  const seed = typeof state["seed"] === "number" ? state["seed"] : normalizeChallengeSeed(rng);
+  const rawTeam = state["team"] as TeamState | undefined;
+  const team = rawTeam
+    ? {
+        ...rawTeam,
+        people: Array.isArray(rawTeam.people)
+          ? rawTeam.people.map((person) => ({
+              ...person,
+              trait:
+                person.trait !== undefined
+                  ? person.trait
+                  : pickTraitForPerson({
+                      id: person.id,
+                      role: person.role,
+                      area: person.area,
+                      seed,
+                      isManager: person.isManager,
+                    }),
+            }))
+          : [],
+      }
+    : rawTeam;
+  const rawBots = Array.isArray(state["bots"]) ? (state["bots"] as Bot[]) : [];
+  const bots = rawBots.map((bot) => ({
+    ...bot,
+    acquiredByPlayer: Boolean(bot.acquiredByPlayer),
+  }));
+  return {
+    ...(team ? { team } : {}),
+    bots,
+    seed,
+    marketTactics:
+      state["marketTactics"] && typeof state["marketTactics"] === "object"
+        ? state["marketTactics"]
+        : emptyMarketTactics(),
+  };
+}
+
 /**
  * Migra saves de versões anteriores para o formato atual. A versão 1 não tinha equipe,
  * macroeconomia nem eventos; a versão 2 não tinha bots, filiais, fases nem ciclos; a versão 3
- * não tinha insolvência nem metas; a versão 4 não tinha fichas individuais por setor.
+ * não tinha insolvência nem metas; a versão 4 não tinha fichas individuais por setor; a versão 5
+ * não tinha traços individuais, seed compartilhável nem ações de mercado/M&A.
  */
 export function migrateSave(raw: unknown): unknown {
   if (!raw || typeof raw !== "object") return raw;
@@ -799,5 +883,6 @@ export function migrateSave(raw: unknown): unknown {
   }
   if (save.version < 4) state = { ...state, ...version4Defaults(state) };
   if (save.version < 5) state = { ...state, ...version5Defaults(state) };
+  if (save.version < 6) state = { ...state, ...version6Defaults(state) };
   return { ...save, version: SAVE_VERSION, state };
 }

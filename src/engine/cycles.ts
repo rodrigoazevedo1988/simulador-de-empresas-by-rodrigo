@@ -55,6 +55,7 @@ export function weeklyReport(input: {
   };
 }
 
+export type BoardQuote = { member: string; role: string; text: string };
 export type BoardGoal = { id: string; label: string; detail: string; met: boolean };
 export type BoardOutcome = "aprovado" | "cobranca" | "advertencia";
 export type BoardVerdict = {
@@ -63,6 +64,7 @@ export type BoardVerdict = {
   outcome: BoardOutcome;
   bonus: number;
   message: string;
+  quotes: BoardQuote[];
 };
 
 export function boardReview(input: {
@@ -104,11 +106,74 @@ export function boardReview(input: {
   const bonus = outcome === "aprovado" ? Math.max(0, input.quarterProfit * 0.1) : 0;
   const message =
     outcome === "aprovado"
-      ? "O conselho aprova a gestão e libera um bônus."
+      ? "O conselho aprova o trimestre, elogia a disciplina de capital e libera o bônus — já perguntando qual é o próximo salto."
       : outcome === "cobranca"
-        ? "O conselho cobra resultados melhores no próximo trimestre."
-        : "O conselho registra uma advertência formal à diretoria.";
-  return { goals, met, outcome, bonus, message };
+        ? "O conselho reconhece o esforço, mas lembra educadamente que 'apresentação bonita não fecha DRE'."
+        : "O conselho registra advertência formal em ata. O café da sala de reunião esfriou antes do segundo slide.";
+  const quotes: BoardQuote[] =
+    outcome === "aprovado"
+      ? [
+          {
+            member: "Helena Prado",
+            role: "Presidente do Conselho",
+            text:
+              growth >= 0.1
+                ? "Trimestre sólido. Só não vamos deixar o sucesso relaxar o controle de margem."
+                : "Resultado entregue dentro do combinado. No próximo ciclo queremos ver mais tração.",
+          },
+          {
+            member: "Afonso Rocha",
+            role: "Finanças & Risco",
+            text:
+              input.cash > 0
+                ? "Caixa saudável permite negociar sem pressa — continua sendo a melhor vantagem do país."
+                : "O resultado veio, mas quero acompanhar esse caixa semanalmente.",
+          },
+          {
+            member: "Marta Teles",
+            role: "Estratégia & Marca",
+            text: "Reputação em dia e operação de pé. Agora o mercado começa a olhar vocês de perto.",
+          },
+        ]
+      : outcome === "cobranca"
+        ? [
+            {
+              member: "Helena Prado",
+              role: "Presidente do Conselho",
+              text: "Gostei da narrativa dos slides, mas precisamos que o trimestre que vem converse com a planilha.",
+            },
+            {
+              member: "Afonso Rocha",
+              role: "Finanças & Risco",
+              text:
+                input.quarterProfit <= 0
+                  ? "Crescimento sem margem é só filantropia com CNPJ."
+                  : "Há sinais positivos, mas a folga de caixa ainda pede mão firme.",
+            },
+            {
+              member: "Marta Teles",
+              role: "Estratégia & Marca",
+              text: "Menos reunião de alinhamento e mais execução onde o cliente sente diferença.",
+            },
+          ]
+        : [
+            {
+              member: "Helena Prado",
+              role: "Presidente do Conselho",
+              text: "Com todo o respeito ao plano original, o mercado não espera o próximo roadmap.",
+            },
+            {
+              member: "Afonso Rocha",
+              role: "Finanças & Risco",
+              text: "Nessa velocidade de queima, vamos precisar de um milagre contábil — e eu não aprovo milagres.",
+            },
+            {
+              member: "Marta Teles",
+              role: "Estratégia & Marca",
+              text: "Cortar ruído, proteger o cliente e recuperar credibilidade. Não temos outro trimestre igual a este.",
+            },
+          ];
+  return { goals, met, outcome, bonus, message, quotes };
 }
 
 export type MonthRecord = { month: number; revenue: number; result: number };

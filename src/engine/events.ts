@@ -143,7 +143,12 @@ export function applyEffects(state: GameData, effects: Effect[]): GameData {
               ...person,
               morale: Math.round(morale * 10) / 10,
               productivity: computePersonProductivity(
-                { role: person.role, morale, transferredUntilDay: person.transferredUntilDay },
+                {
+                  role: person.role,
+                  morale,
+                  transferredUntilDay: person.transferredUntilDay,
+                  trait: person.trait,
+                },
                 next.day,
               ),
             };
@@ -439,7 +444,12 @@ export function deliverDue(state: GameData): { state: GameData; delivered: Event
     let body = event.body;
     if (event.category === "equipe" && next.team.people.length > 0) {
       const target = next.team.people[(instance.id + next.day) % next.team.people.length]!;
-      body = `${event.body} (Pessoa envolvida: ${target.name}, ${areaById(target.area).name}.)`;
+      const activeRival = next.bots.find((bot) => bot.active);
+      if (event.id === "equipe-assedio-rival" && activeRival) {
+        body = `${event.body} (Pessoa sondada: ${target.name}, ${areaById(target.area).name} · Concorrente citado: ${activeRival.name}.)`;
+      } else {
+        body = `${event.body} (Pessoa envolvida: ${target.name}, ${areaById(target.area).name}.)`;
+      }
     }
     next = pushMail(
       next,

@@ -22,6 +22,7 @@ import {
   roleLabels,
   SEVERANCE_MONTHS,
   TALK_MORALE_BOOST,
+  traitDetails,
   TRANSFER_PENALTY_DAYS,
   WAGE_MAX,
   WAGE_MIN,
@@ -187,6 +188,18 @@ export function PersonCard({ personId, onClose }: Props) {
             </span>
           </div>
         </div>
+
+        {person.trait && (
+          <div className="person-trait-box">
+            <span className="eyebrow">TRAÇO INDIVIDUAL</span>
+            <strong>{traitDetails[person.trait].label}</strong>
+            <p>{traitDetails[person.trait].summary}</p>
+            <div className="person-trait-notes">
+              <span className="positive">+ {traitDetails[person.trait].upside}</span>
+              <span className="negative">− {traitDetails[person.trait].downside}</span>
+            </div>
+          </div>
+        )}
 
         {person.concern && (
           <div className="person-concern-box">

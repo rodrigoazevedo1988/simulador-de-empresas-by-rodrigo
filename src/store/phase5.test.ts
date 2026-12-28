@@ -167,7 +167,7 @@ describe("Fase 5 no store", () => {
     const parsed = parseSave(serializeSave(useGame.getState()));
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.save.version).toBe(5);
+    expect(parsed.save.version).toBe(6);
     expect(parsed.save.state.insolvency.level).toBe("estavel");
 
     const legacy = createSave(useGame.getState(), 1);
@@ -186,7 +186,7 @@ describe("Fase 5 no store", () => {
     const migrated = parseSave(JSON.stringify(v3));
     expect(migrated.ok).toBe(true);
     if (!migrated.ok) return;
-    expect(migrated.save.version).toBe(5);
+    expect(migrated.save.version).toBe(6);
     expect(migrated.save.state.insolvency.level).toBe("estavel");
     expect(migrated.save.state.goalState.reached).toEqual([]);
     expect(migrated.save.state.stats.bankruptcies).toBe(0);

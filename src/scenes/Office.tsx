@@ -4,12 +4,14 @@ import {
   TransformWrapper,
   type ReactZoomPanPinchRef,
 } from "react-zoom-pan-pinch";
-import { ArrowLeft, Building2, Minus, Plus, RotateCcw } from "lucide-react";
+import { ArrowLeft, Building2, Minus, Plus, RotateCcw, Sparkles } from "lucide-react";
 import { areaById, areaIds, areas, MAX_FIGURES_PER_SECTOR, type AreaId } from "@/config/team";
 import type { Person, SectorMetrics, TeamState } from "@/engine/people";
+import type { OfficeMoment } from "@/store/game";
 import { windowLightingFor, type WindowLighting } from "./lighting";
 import {
   AREA_SHIRT_TONE,
+  BottleneckClutter,
   DedicatedSectorFloor,
   IsoDesk,
   PersonFigure,
@@ -36,9 +38,54 @@ type Props = {
   isRealCompany?: boolean;
   selectedArea?: AreaId | null;
   selectedPersonId?: number | null;
+  achievementsCount?: number;
+  hasBottleneck?: boolean;
+  moments?: OfficeMoment[];
   onSelectArea?: ((area: AreaId | null) => void) | undefined;
   onSelectPerson?: ((personId: number) => void) | undefined;
+  onResolveMoment?: ((momentId: number) => void) | undefined;
 };
+
+/** Estante de troféus e placas de conquistas na parede do escritório. */
+const TrophyShelf = memo(function TrophyShelf({ count }: { count: number }) {
+  if (count <= 0) return null;
+  const visible = Math.min(6, Math.max(1, Math.ceil(count / 3)));
+  return (
+    <g transform="matrix(1 .5 0 1 516 122)" pointerEvents="none">
+      <rect
+        x="0"
+        y="28"
+        width="102"
+        height="6"
+        rx="1.5"
+        fill="var(--scene-wood-side)"
+        stroke="var(--scene-edge)"
+      />
+      {Array.from({ length: visible }).map((_, i) => (
+        <g key={i} transform={`translate(${12 + i * 16} 26)`}>
+          {i % 2 === 0 ? (
+            <>
+              <path d="M-4 0h8l-1-3h-6Z" fill="#7a6235" />
+              <path d="M-5-13h10l-2 9h-6Z" fill="#c9a45c" stroke="#181715" strokeWidth="0.7" />
+              <circle cx="0" cy="-9" r="1.4" fill="#f5e2b5" />
+            </>
+          ) : (
+            <rect
+              x="-5"
+              y="-14"
+              width="10"
+              height="13"
+              rx="1.2"
+              fill="#26231e"
+              stroke="#c9a45c"
+              strokeWidth="1.2"
+            />
+          )}
+        </g>
+      ))}
+    </g>
+  );
+});
 
 const Plant = memo(function Plant({
   x,
@@ -175,6 +222,8 @@ const SingleRoomScene = memo(function SingleRoomScene({
   peopleList,
   fallbackCount,
   lowMorale,
+  achievementsCount,
+  hasBottleneck,
   interactive,
   selectedPersonId,
   onDesk,
@@ -189,6 +238,8 @@ const SingleRoomScene = memo(function SingleRoomScene({
   peopleList: Person[];
   fallbackCount: number;
   lowMorale: boolean;
+  achievementsCount: number;
+  hasBottleneck: boolean;
   interactive: boolean;
   selectedPersonId?: number | null | undefined;
   onDesk?: (() => void) | undefined;
@@ -298,6 +349,7 @@ const SingleRoomScene = memo(function SingleRoomScene({
           {phase === "startup" ? "STARTUP EM EXPANSÃO" : "PRIMEIROS PASSOS"}
         </text>
       </g>
+      <TrophyShelf count={achievementsCount} />
 
       {campaign && (
         <g className="office-campaign" transform="matrix(1 .5 0 1 635 242)">
@@ -395,6 +447,7 @@ const SingleRoomScene = memo(function SingleRoomScene({
         <ShelfArt sector={sector} />
       </g>
       <SectorProp sector={sector} />
+      {hasBottleneck && <BottleneckClutter x={208} y={468} scale={0.92} />}
 
       {/* Pessoas circulando */}
       {SINGLE_ROOM_WALK.slice(0, walkCount).map((seat, idx) => {
@@ -572,6 +625,8 @@ const PmeFloorScene = memo(function PmeFloorScene({
   sectorMetrics,
   selectedArea,
   selectedPersonId,
+  achievementsCount,
+  hasBottleneck,
   interactive,
   onDesk,
   onSelectArea,
@@ -584,6 +639,8 @@ const PmeFloorScene = memo(function PmeFloorScene({
   sectorMetrics?: Record<AreaId, SectorMetrics> | undefined;
   selectedArea: AreaId | null;
   selectedPersonId?: number | null | undefined;
+  achievementsCount: number;
+  hasBottleneck: boolean;
   interactive: boolean;
   onDesk?: (() => void) | undefined;
   onSelectArea?: ((area: AreaId | null) => void) | undefined;
@@ -668,6 +725,8 @@ const PmeFloorScene = memo(function PmeFloorScene({
           ANDAR OPERACIONAL · 4 SETORES
         </text>
       </g>
+      <TrophyShelf count={achievementsCount} />
+      {hasBottleneck && <BottleneckClutter x={176} y={406} scale={0.78} />}
 
       {/* Divisórias de vidro separando os 4 setores */}
       <path
@@ -1133,8 +1192,12 @@ export function Office({
   isRealCompany = false,
   selectedArea = null,
   selectedPersonId = null,
+  achievementsCount = 0,
+  hasBottleneck = false,
+  moments = [],
   onSelectArea,
   onSelectPerson,
+  onResolveMoment,
 }: Props) {
   const transformRef = useRef<ReactZoomPanPinchRef | null>(null);
   const [hovered, setHovered] = useState<HoverInfo | null>(null);
@@ -1282,6 +1345,8 @@ export function Office({
                     sectorMetrics={sectorMetrics}
                     selectedArea={selectedArea}
                     selectedPersonId={selectedPersonId}
+                    achievementsCount={achievementsCount}
+                    hasBottleneck={hasBottleneck}
                     interactive={interactive}
                     onDesk={onDesk}
                     onSelectArea={handleSelectArea}
@@ -1298,6 +1363,8 @@ export function Office({
                     peopleList={team?.people ?? []}
                     fallbackCount={people}
                     lowMorale={lowMorale}
+                    achievementsCount={achievementsCount}
+                    hasBottleneck={hasBottleneck}
                     interactive={interactive}
                     selectedPersonId={selectedPersonId}
                     onDesk={onDesk}
@@ -1308,6 +1375,27 @@ export function Office({
               </svg>
             </TransformComponent>
 
+            {/* Momentos clicáveis ao vivo durante o expediente (sem pausar o relógio) */}
+            {interactive && moments.length > 0 && onResolveMoment && (
+              <div className="office-moments" aria-label="Oportunidades ao vivo no escritório">
+                {moments.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="office-moment-card"
+                    onClick={() => onResolveMoment(item.id)}
+                  >
+                    <Sparkles size={15} className="office-moment-icon" />
+                    <div>
+                      <strong>{item.title}</strong>
+                      <small>{item.detail}</small>
+                    </div>
+                    <span className="office-moment-reward">{item.rewardHint}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
             {/* Tooltip flutuante ao passar mouse ou focar uma pessoa */}
             {hovered && interactive && (
               <div className="office-person-tooltip" role="status" aria-live="polite">
@@ -1315,6 +1403,7 @@ export function Office({
                 <span>
                   {hovered.role}
                   {hovered.area ? ` · ${hovered.area}` : ""}
+                  {hovered.trait ? ` · ${hovered.trait}` : ""}
                   {typeof hovered.morale === "number" ? ` · Moral ${hovered.morale}` : ""}
                 </span>
               </div>

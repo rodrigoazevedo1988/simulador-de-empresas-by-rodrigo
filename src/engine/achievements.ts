@@ -31,6 +31,10 @@ export type AchievementContext = {
   leaders?: number;
   /** Transferências de setor concluídas. */
   transfers?: number;
+  /** Ações de inteligência competitiva ou contra-ataque. */
+  marketActions?: number;
+  /** Concorrentes adquiridos via M&A. */
+  acquisitions?: number;
 };
 
 export type Achievement = {
@@ -202,6 +206,18 @@ export const achievements: Achievement[] = [
     name: "Diretoria completa",
     description: "Formou um líder em cada um dos quatro setores.",
     test: (c) => (c.leaders ?? 0) >= 4,
+  },
+  {
+    id: "inteligencia-mercado",
+    name: "Olho no concorrente",
+    description: "Contratou inteligência ou lançou contra-ataque sobre um rival.",
+    test: (c) => (c.marketActions ?? 0) >= 1,
+  },
+  {
+    id: "primeira-aquisicao",
+    name: "Tubarão do setor",
+    description: "Adquiriu um concorrente via M&A.",
+    test: (c) => (c.acquisitions ?? 0) >= 1,
   },
 ];
 

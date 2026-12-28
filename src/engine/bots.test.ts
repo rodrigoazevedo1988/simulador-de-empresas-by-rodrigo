@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { botRoster } from "@/config/bots";
 import { rngNext } from "./rng";
-import { botAttraction, competitorFor, createBots, marketShares, stepBots, type Bot } from "./bots";
+import {
+  acquireBotInList,
+  acquisitionCheck,
+  botAttraction,
+  competitorFor,
+  counterAttackBot,
+  createBots,
+  marketShares,
+  spyOnBot,
+  stepBots,
+  type Bot,
+} from "./bots";
 
 const hq = "cp-centro";
 const base = {
@@ -127,5 +138,77 @@ describe("Bots concorrentes", () => {
     };
     expect(run()).toBe(run());
     expect(rngNext(5).value).toBe(rngNext(5).value);
+  });
+
+  it("permite espionar, contra-atacar (reduzindo atratividade) e adquirir rival via M&A sem ressurreição", () => {
+    const bots = botsFor("Carreira").map((bot, idx) =>
+      idx === 0 ? { ...bot, active: true, enteredDay: 1, quality: 55, reputation: 40 } : bot,
+    );
+    const target = bots[0]!;
+    const monthlyRev = 120_000;
+
+    // 1. Espionar gera inteligência com validade e preço positivo
+    const intel = spyOnBot(target, 25, 0.14, 4821);
+    expect(intel.botId).toBe(target.id);
+    expect(intel.expiresDay).toBeGreaterThan(25);
+    expect(intel.nextMove.length).toBeGreaterThan(10);
+
+    // 2. Contra-ataque reduz a força concorrente e derruba o market share do alvo
+    const counter = counterAttackBot(target.id, 26);
+    expect(counter.untilDay).toBeGreaterThan(26);
+    const forceBefore = competitorFor(bots, hq, "b2c", 1.2, 1);
+    const forceAfter = competitorFor(bots, hq, "b2c", 1.2, 1, [counter], 26);
+    expect(forceAfter).toBeLessThan(forceBefore);
+
+    const shareBefore = marketShares({
+      bots,
+      regionId: hq,
+      elasticity: 1.2,
+      b2bShare: 0.3,
+      regionCompetition: 1,
+      player: { b2b: 1, b2c: 1 },
+    }).bots[target.id]!;
+    const shareAfter = marketShares({
+      bots,
+      regionId: hq,
+      elasticity: 1.2,
+      b2bShare: 0.3,
+      regionCompetition: 1,
+      player: { b2b: 1, b2c: 1 },
+      counterCampaigns: [counter],
+      day: 26,
+    }).bots[target.id]!;
+    expect(shareAfter).toBeLessThan(shareBefore);
+
+    // 3. M&A verifica elegibilidade (com desconto de due diligence quando espionado) e não ressuscita
+    const checkWithoutIntel = acquisitionCheck({
+      bot: target,
+      share: 0.14,
+      monthlyRevenue: monthlyRev,
+      intel: undefined,
+      day: 30,
+    });
+    const checkWithIntel = acquisitionCheck({
+      bot: target,
+      share: 0.14,
+      monthlyRevenue: monthlyRev,
+      intel,
+      day: 30,
+    });
+    expect(checkWithIntel.eligible).toBe(true);
+    expect(checkWithIntel.price).toBeLessThan(checkWithoutIntel.price);
+
+    const acquiredRes = acquireBotInList(bots, target.id, 30);
+    expect(acquiredRes.acquired?.id).toBe(target.id);
+    const acquiredBot = acquiredRes.bots.find((b) => b.id === target.id)!;
+    expect(acquiredBot.active).toBe(false);
+    expect(acquiredBot.acquiredByPlayer).toBe(true);
+    expect(acquiredBot.exitedDay).toBe(30);
+
+    // Próximo passo de simulação não pode reativar bot adquirido
+    const afterStep = stepBots({ ...base, bots: acquiredRes.bots, day: 31, rng: 42 });
+    const stillAcquired = afterStep.bots.find((b) => b.id === target.id)!;
+    expect(stillAcquired.active).toBe(false);
+    expect(stillAcquired.acquiredByPlayer).toBe(true);
   });
 });

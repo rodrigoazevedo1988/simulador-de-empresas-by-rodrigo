@@ -17,13 +17,16 @@ import {
   TALK_COOLDOWN_DAYS,
   TALK_MORALE_BOOST,
   teamNames,
+  traitDetails,
   TRANSFER_PENALTY_DAYS,
   TRANSFER_PRODUCTIVITY_PENALTY,
   WAGE_MAX,
   WAGE_MIN,
   type AreaId,
+  type PersonMoodCue,
   type PersonReason,
   type PersonRole,
+  type PersonTrait,
 } from "@/config/team";
 import { cityFor, type ProductState } from "./economy";
 import { rngInt, rngNext, rngRange, type RngState } from "./rng";
@@ -52,6 +55,8 @@ export type Person = {
   transferredUntilDay: number | null;
   /** Verdadeiro para os 4 gestores de setor em cenários reais (unidade > 1). */
   isManager: boolean;
+  /** Traço marcante opcional que altera custo, produtividade ou dinâmica do setor. */
+  trait: PersonTrait | null;
 };
 
 export type DepartureRecord = {
@@ -96,17 +101,64 @@ function pickUnusedName(existingNames: string[], indexSeed: number): string {
   return `${base} ${suffix}`;
 }
 
+/** Atribui um traço determinístico sem consumir o PRNG principal da simulação. */
+export function pickTraitForPerson(input: {
+  id: number;
+  role: PersonRole;
+  area: AreaId;
+  seed: number;
+  isManager?: boolean;
+}): PersonTrait | null {
+  if (input.isManager) {
+    return input.area === "comercial" || input.area === "atendimento"
+      ? "relacionamento"
+      : "veterano-pragmatico";
+  }
+  const mix =
+    (input.seed ^ Math.imul(input.id, 2654435761) ^ Math.imul(input.area.length, 2246822519)) >>>
+      0 || 1;
+  const roll = rngNext(mix).value;
+  if (input.role === "junior") {
+    if (roll < 0.55) return "estagiario-proativo";
+    if (roll < 0.72) return "articulador";
+    return null;
+  }
+  if (input.role === "senior" || input.role === "lider") {
+    if (roll < 0.45) return "senior-estrela";
+    if (roll < 0.75) return "veterano-pragmatico";
+    if (roll < 0.88) return "relacionamento";
+    return null;
+  }
+  if (input.area === "comercial" || input.area === "atendimento") {
+    if (roll < 0.45) return "relacionamento";
+    if (roll < 0.65) return "articulador";
+    return null;
+  }
+  if (roll < 0.25) return "veterano-pragmatico";
+  if (roll < 0.45) return "articulador";
+  return null;
+}
+
+export function personMoodCue(person: Pick<Person, "morale">): PersonMoodCue {
+  if (person.morale < 40) return "nuvem";
+  if (person.morale < 56) return "cafe";
+  return "calmo";
+}
+
 export function computePersonProductivity(
-  person: Pick<Person, "role" | "morale" | "transferredUntilDay">,
+  person: Pick<Person, "role" | "morale" | "transferredUntilDay"> & {
+    trait?: PersonTrait | null;
+  },
   day: number,
 ): number {
   const base = roleProductivityBase[person.role] ?? 1;
+  const traitBonus = person.trait ? traitDetails[person.trait].productivityBonus : 0;
   const moraleFactor = 0.78 + 0.28 * (clamp(person.morale, 0, 100) / 100);
   const adaptation =
     person.transferredUntilDay !== null && day <= person.transferredUntilDay
       ? 1 - TRANSFER_PRODUCTIVITY_PENALTY
       : 1;
-  return Math.round(base * moraleFactor * adaptation * 100) / 100;
+  return Math.round((base + traitBonus) * moraleFactor * adaptation * 100) / 100;
 }
 
 export function personEffectiveWage(team: TeamState, person: Person): number {
@@ -120,11 +172,13 @@ export function personSalary(
   priceIndex = 1,
 ): number {
   const leaderFactor = person.role === "lider" ? LEADER_SALARY_MULTIPLIER : 1;
+  const traitFactor = person.trait ? traitDetails[person.trait].salaryFactor : 1;
   return Math.round(
     cityFor(company.city).salary *
       areaById(person.area).salaryMultiplier *
       personEffectiveWage(team, person) *
       leaderFactor *
+      traitFactor *
       priceIndex,
   );
 }
@@ -137,6 +191,7 @@ export function createPerson(input: {
   day: number;
   morale: number;
   isManager?: boolean;
+  trait?: PersonTrait | null;
 }): Person {
   const morale = clamp(Math.round(input.morale * 10) / 10, 0, 100);
   const person: Person = {
@@ -152,6 +207,7 @@ export function createPerson(input: {
     concern: null,
     transferredUntilDay: null,
     isManager: input.isManager ?? false,
+    trait: input.trait ?? null,
   };
   person.productivity = computePersonProductivity(person, input.day);
   return person;
@@ -198,6 +254,13 @@ export function generatePeopleFromHeadcount(input: {
         day: Math.max(1, input.day),
         morale: clamp(input.morale + jitter.value, 15, 96),
         isManager: true,
+        trait: pickTraitForPerson({
+          id: nextId - 1,
+          role: "lider",
+          area,
+          seed: input.rng,
+          isManager: true,
+        }),
       });
       people.push(person);
     });
@@ -224,15 +287,20 @@ export function generatePeopleFromHeadcount(input: {
       state = jitter.state;
       const role = NON_LEADER_ROLES[rolePick.value] ?? "pleno";
       const name = takeName(created);
+      const id = nextId++;
       people.push(
         createPerson({
-          id: nextId++,
+          id,
           name,
           area,
           role,
           day: Math.max(1, input.day),
           morale: clamp(input.morale + jitter.value, 15, 96),
           isManager: false,
+          trait:
+            id > 4
+              ? pickTraitForPerson({ id, role, area, seed: input.rng, isManager: false })
+              : null,
         }),
       );
       remaining[area] -= 1;
@@ -389,11 +457,13 @@ export function areaMonthlyPayroll(
   for (let i = 0; i < countedIndividuals; i += 1) {
     const person = inArea[i]!;
     const leaderFactor = person.role === "lider" ? LEADER_SALARY_MULTIPLIER : 1;
+    const traitFactor = person.trait ? traitDetails[person.trait].salaryFactor : 1;
     individualSum +=
       cityFor(company.city).salary *
       areaById(area).salaryMultiplier *
       personEffectiveWage(team, person) *
       leaderFactor *
+      traitFactor *
       priceIndex;
   }
   const remainingSlots = Math.max(0, totalSlots - countedIndividuals);
@@ -428,11 +498,13 @@ export function payrollFor(company: Company, team: TeamState, priceIndex = 1): n
     for (let i = 0; i < countedIndividuals; i += 1) {
       const person = inArea[i]!;
       const leaderFactor = person.role === "lider" ? LEADER_SALARY_MULTIPLIER : 1;
+      const traitFactor = person.trait ? traitDetails[person.trait].salaryFactor : 1;
       total +=
         cityFor(company.city).salary *
         areaById(id).salaryMultiplier *
         personEffectiveWage(team, person) *
         leaderFactor *
+        traitFactor *
         priceIndex;
     }
     const remainingSlots = Math.max(0, totalSlots - countedIndividuals);
@@ -494,20 +566,49 @@ export function staffingFor(
   const effDev = effectiveAreaHeadcount(team, "dev", day);
   const effAtd = effectiveAreaHeadcount(team, "atendimento", day);
 
+  const hasRelCom = team.people.some(
+    (p) => p.area === "comercial" && p.trait === "relacionamento" && !p.isManager,
+  );
+  const hasRelAtd = team.people.some(
+    (p) => p.area === "atendimento" && p.trait === "relacionamento" && !p.isManager,
+  );
+  const starBoost = (area: AreaId, effective: number) =>
+    effective > 0 &&
+    team.people.some((p) => p.area === area && p.trait === "senior-estrela" && !p.isManager)
+      ? 1.04
+      : 1;
+
   const ratio = effOps / opsNeeded;
   const baseDelivery =
     clamp(0.55 + 0.45 * Math.min(1, ratio), 0.55, 1) + clamp((ratio - 1) * 0.3, 0, 0.15);
-  const delivery = baseDelivery * (leaderAreas.operacoes ? 1 + LEADER_AREA_BONUS : 1);
+  const delivery =
+    baseDelivery *
+    (leaderAreas.operacoes ? 1 + LEADER_AREA_BONUS : 1) *
+    starBoost("operacoes", effOps);
 
   const baseReach = clamp(0.8 + 0.2 * (effCom / team.base.comercial), 0.8, 1.2);
-  const reach = baseReach * (leaderAreas.comercial ? 1 + LEADER_AREA_BONUS : 1);
+  const reach =
+    baseReach *
+    (leaderAreas.comercial ? 1 + LEADER_AREA_BONUS : 1) *
+    (effCom > 0 && hasRelCom ? 1.04 : 1) *
+    starBoost("comercial", effCom);
 
   const devRatio = effDev / team.base.dev;
   const baseQualityBonus = clamp((devRatio < 1 ? 6 : 3) * (devRatio - 1), -6, 9);
-  const qualityBonus = baseQualityBonus + (leaderAreas.dev ? 2 : 0);
+  const qualityBonus =
+    baseQualityBonus +
+    (leaderAreas.dev ? 2 : 0) +
+    (effDev > 0 &&
+    team.people.some((p) => p.area === "dev" && p.trait === "senior-estrela" && !p.isManager)
+      ? 1
+      : 0);
 
   const baseService = effAtd / team.base.atendimento;
-  const service = baseService * (leaderAreas.atendimento ? 1 + LEADER_AREA_BONUS : 1);
+  const service =
+    baseService *
+    (leaderAreas.atendimento ? 1 + LEADER_AREA_BONUS : 1) *
+    (effAtd > 0 && hasRelAtd ? 1.04 : 1) *
+    starBoost("atendimento", effAtd);
 
   return { delivery, reach, qualityBonus, service, productivity, opsNeeded, leaderAreas };
 }
@@ -698,11 +799,28 @@ export function stepPeopleMorale(input: {
     atendimento: areaLeader(team, "atendimento") !== null,
   };
 
+  const areaTraitMoraleShift: Record<AreaId, number> = {
+    dev: 0,
+    comercial: 0,
+    operacoes: 0,
+    atendimento: 0,
+  };
+  for (const member of team.people) {
+    if (member.trait === "senior-estrela" && personEffectiveWage(team, member) < 1.1) {
+      areaTraitMoraleShift[member.area] -= 2.5;
+    } else if (member.trait === "veterano-pragmatico") {
+      areaTraitMoraleShift[member.area] += 2.5;
+    } else if (member.trait === "articulador") {
+      areaTraitMoraleShift[member.area] += member.morale >= 65 ? 2 : member.morale < 45 ? -2.5 : 0;
+    }
+  }
+
   const people = team.people.map((person) => {
     const wage = personEffectiveWage(team, person);
     const leaderBonus = leadersByArea[person.area] && !person.isManager ? 2.5 : 0;
     const adaptationDrag =
       person.transferredUntilDay !== null && day <= person.transferredUntilDay ? -4 : 0;
+    const peerShift = clamp(areaTraitMoraleShift[person.area], -5, 5);
     const target = clamp(
       72 +
         40 * (wage - 1) +
@@ -710,7 +828,8 @@ export function stepPeopleMorale(input: {
         12 * overload +
         2 * service +
         leaderBonus +
-        adaptationDrag,
+        adaptationDrag +
+        peerShift,
       15,
       96,
     );
@@ -726,6 +845,7 @@ export function stepPeopleMorale(input: {
           role: person.role,
           morale: nextMorale,
           transferredUntilDay: person.transferredUntilDay,
+          trait: person.trait,
         },
         day,
       ),
@@ -868,15 +988,18 @@ export function syncPeopleWithHeadcount(input: {
       const jitter = rngRange(state, -3, 3);
       state = jitter.state;
       const usedNames = people.map((p) => p.name);
-      const name = pickUnusedName(usedNames, nextPersonId - 1);
+      const id = nextPersonId++;
+      const role = NON_LEADER_ROLES[rolePick.value] ?? "pleno";
+      const name = pickUnusedName(usedNames, id - 1);
       const person = createPerson({
-        id: nextPersonId++,
+        id,
         name,
         area,
-        role: NON_LEADER_ROLES[rolePick.value] ?? "pleno",
+        role,
         day: input.day,
         morale: clamp(input.morale + jitter.value, 20, 95),
         isManager: false,
+        trait: pickTraitForPerson({ id, role, area, seed: state, isManager: false }),
       });
       people.push(person);
       added.push(person);
@@ -970,7 +1093,12 @@ export function talkToPerson(
     lastTalkDay: day,
     concern,
     productivity: computePersonProductivity(
-      { role: person.role, morale: nextMorale, transferredUntilDay: person.transferredUntilDay },
+      {
+        role: person.role,
+        morale: nextMorale,
+        transferredUntilDay: person.transferredUntilDay,
+        trait: person.trait,
+      },
       day,
     ),
   };
@@ -1011,7 +1139,12 @@ export function adjustPersonSalary(
     wageLevel: nextWage,
     morale: Math.round(nextMorale * 10) / 10,
     productivity: computePersonProductivity(
-      { role: person.role, morale: nextMorale, transferredUntilDay: person.transferredUntilDay },
+      {
+        role: person.role,
+        morale: nextMorale,
+        transferredUntilDay: person.transferredUntilDay,
+        trait: person.trait,
+      },
       day,
     ),
   };
@@ -1047,7 +1180,12 @@ export function promotePersonToLeader(
     role: "lider",
     morale: Math.round(nextMorale * 10) / 10,
     productivity: computePersonProductivity(
-      { role: "lider", morale: nextMorale, transferredUntilDay: person.transferredUntilDay },
+      {
+        role: "lider",
+        morale: nextMorale,
+        transferredUntilDay: person.transferredUntilDay,
+        trait: person.trait,
+      },
       day,
     ),
   };
@@ -1091,7 +1229,7 @@ export function transferPerson(
     morale: Math.round(nextMorale * 10) / 10,
     transferredUntilDay: untilDay,
     productivity: computePersonProductivity(
-      { role: nextRole, morale: nextMorale, transferredUntilDay: untilDay },
+      { role: nextRole, morale: nextMorale, transferredUntilDay: untilDay, trait: person.trait },
       day,
     ),
   };
@@ -1157,4 +1295,82 @@ export function dismissPerson(
   };
 
   return { ok: true, team: nextTeam, person, cost };
+}
+
+export type TeamDramaEvent = {
+  kind: "estagiario" | "aumento" | "assedio";
+  personId: number;
+  sender: string;
+  subject: string;
+  body: string;
+  reputationDelta: number;
+  logText: string;
+};
+
+/**
+ * Avalia dramas nominais diários da equipe (estagiário proativo, estrela pedindo revisão,
+ * ou assédio de concorrente sobre pessoa com moral baixa). Usa semente derivada isolada
+ * para nunca deslocar o PRNG principal da economia.
+ */
+export function stepTeamDrama(input: {
+  team: TeamState;
+  rivalNames: string[];
+  day: number;
+  rng: RngState;
+}): TeamDramaEvent | null {
+  if (input.day < 8 || input.team.people.length === 0) return null;
+  const seed = (input.rng ^ Math.imul(input.day, 2246822519) ^ 0x51a7b3) >>> 0 || 1;
+  const roll = rngNext(seed);
+
+  // 1. Sênior estrela com salário abaixo de 110% e moral < 65 manda pedido direto.
+  const restlessStar = input.team.people.find(
+    (p) =>
+      p.trait === "senior-estrela" && personEffectiveWage(input.team, p) < 1.1 && p.morale < 65,
+  );
+  if (restlessStar && roll.value < 0.05) {
+    const areaName = areaById(restlessStar.area).name;
+    return {
+      kind: "aumento",
+      personId: restlessStar.id,
+      sender: `${restlessStar.name} · ${areaName}`,
+      subject: "Papo rápido sobre pacote e reconhecimento",
+      body: `Oi, tudo certo? Passei para alinhar expectativas: tenho segurado boa parte das entregas críticas de ${areaName}, mas o pacote segue abaixo da régua de mercado. Vale abrir meu cartão na equipe para revisarmos salário antes que eu comece a responder recrutadores.`,
+      reputationDelta: 0,
+      logText: `${restlessStar.name} pediu revisão salarial por e-mail.`,
+    };
+  }
+
+  // 2. Pessoa com moral < 48 vira alvo de fofoca de abordagem por rival ativo.
+  const lowMorale = input.team.people.find((p) => !p.isManager && p.morale < 48);
+  if (lowMorale && input.rivalNames.length > 0 && roll.value >= 0.05 && roll.value < 0.1) {
+    const rivalIdx = rngInt(roll.state, 0, input.rivalNames.length - 1).value;
+    const rival = input.rivalNames[rivalIdx]!;
+    const areaName = areaById(lowMorale.area).name;
+    return {
+      kind: "assedio",
+      personId: lowMorale.id,
+      sender: "Corredor do escritório",
+      subject: `${rival} sondando ${lowMorale.name}`,
+      body: `Chegou pelo café que um headhunter da ${rival} chamou ${lowMorale.name} (${areaName}) para conversar. O clima da pessoa já anda visivelmente pesado no andar — uma conversa 1:1 ou ajuste individual pode segurar a casa.`,
+      reputationDelta: 0,
+      logText: `Rumor no corredor: ${rival} sondou ${lowMorale.name}.`,
+    };
+  }
+
+  // 3. Estagiário proativo tropeça na produção (~3% ao dia).
+  const intern = input.team.people.find((p) => p.trait === "estagiario-proativo");
+  if (intern && roll.value >= 0.97) {
+    const areaName = areaById(intern.area).name;
+    return {
+      kind: "estagiario",
+      personId: intern.id,
+      sender: `${intern.name} · ${areaName}`,
+      subject: "Pequeno incidente (já quase resolvido)",
+      body: `Fui otimizar o fluxo de ${areaName} por conta própria e acabei derrubando o ambiente por 18 minutos. Já voltei o backup e fiz um post-mortem caprichado no Notion — prometo avisar antes da próxima iniciativa.`,
+      reputationDelta: -1,
+      logText: `${intern.name} (Estagiário Proativo) causou um tropeço leve em ${areaName}.`,
+    };
+  }
+
+  return null;
 }

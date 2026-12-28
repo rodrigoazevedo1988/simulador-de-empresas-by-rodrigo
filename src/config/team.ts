@@ -7,6 +7,88 @@ export type PersonRole = "junior" | "pleno" | "senior" | "lider";
 
 export type PersonReason = "salario" | "carga" | "lideranca" | "carreira";
 
+export type PersonTrait =
+  | "estagiario-proativo"
+  | "senior-estrela"
+  | "veterano-pragmatico"
+  | "relacionamento"
+  | "articulador";
+
+export type PersonMoodCue = "calmo" | "cafe" | "nuvem";
+
+export type TraitInfo = {
+  id: PersonTrait;
+  label: string;
+  shortLabel: string;
+  summary: string;
+  upside: string;
+  downside: string;
+  salaryFactor: number;
+  productivityBonus: number;
+};
+
+export const traitDetails: Record<PersonTrait, TraitInfo> = {
+  "estagiario-proativo": {
+    id: "estagiario-proativo",
+    label: "Estagiário Proativo",
+    shortLabel: "Estagiário Proativo",
+    summary: "Custa metade do salário e entra em toda frente — inclusive onde não deveria mexer.",
+    upside: "−50% no salário individual",
+    downside: "Risco ocasional de derrubar o servidor ou travar a entrega por 1–2 dias",
+    salaryFactor: 0.5,
+    productivityBonus: -0.04,
+  },
+  "senior-estrela": {
+    id: "senior-estrela",
+    label: "Sênior Estrela",
+    shortLabel: "Sênior Estrela",
+    summary: "Entrega muito acima da curva, mas cobra reconhecimento compatível com o ego.",
+    upside: "+22% de produtividade individual",
+    downside: "Drena a moral dos colegas do setor se o salário ficar abaixo de 110%",
+    salaryFactor: 1,
+    productivityBonus: 0.22,
+  },
+  "veterano-pragmatico": {
+    id: "veterano-pragmatico",
+    label: "Veterano Pragmático",
+    shortLabel: "Veterano Pragmático",
+    summary: "Já viu três planos econômicos e não entra em pânico na primeira queda de caixa.",
+    upside: "+3 pontos na moral-alvo do setor e +6% de produtividade",
+    downside: "Pouco sensível a discursos motivacionais genéricos",
+    salaryFactor: 1,
+    productivityBonus: 0.06,
+  },
+  relacionamento: {
+    id: "relacionamento",
+    label: "Bom de Cafezinho",
+    shortLabel: "Bom de Cafezinho",
+    summary: "Resolve impasse com cliente em dez minutos de conversa e abre portas no mercado.",
+    upside: "+4% no alcance comercial ou na força de atendimento do setor",
+    downside: "Rende menos quando isolado em tarefas puramente internas",
+    salaryFactor: 1,
+    productivityBonus: 0.08,
+  },
+  articulador: {
+    id: "articulador",
+    label: "Articulador de Corredor",
+    shortLabel: "Articulador",
+    summary:
+      "Sabe de tudo antes do anúncio oficial; amplifica o humor da sala para o bem ou para o mal.",
+    upside: "+2 pontos de moral no setor quando está acima de 65",
+    downside: "Espalha fofoca e reduz a moral do setor quando cai abaixo de 45",
+    salaryFactor: 1,
+    productivityBonus: 0.02,
+  },
+};
+
+export const traitIds: PersonTrait[] = [
+  "estagiario-proativo",
+  "senior-estrela",
+  "veterano-pragmatico",
+  "relacionamento",
+  "articulador",
+];
+
 export type Area = {
   id: AreaId;
   name: string;

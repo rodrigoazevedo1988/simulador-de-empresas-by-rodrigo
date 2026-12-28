@@ -7,15 +7,19 @@ import {
   addHeadcount,
   adjustPersonSalary,
   areaSalary,
+  computePersonProductivity,
   defaultTeam,
   dismissPerson,
   moraleTarget,
   payrollFor,
+  personMoodCue,
   personSalary,
+  pickTraitForPerson,
   promotePersonToLeader,
   sectorMetricsFor,
   staffingFor,
   stepPeopleMorale,
+  stepTeamDrama,
   stepTurnover,
   syncPeopleWithHeadcount,
   talkToPerson,
@@ -277,5 +281,86 @@ describe("Equipe", () => {
       day: 2,
     });
     expect(crisis.dev.status).toBe("crise");
+  });
+
+  it("aplica traços individuais, sinais visuais de humor e dramas do escritório de forma determinística", () => {
+    // Sinais visuais de humor (nuvem < 40, café 40..55, calmo >= 56)
+    expect(personMoodCue({ morale: 32 })).toBe("nuvem");
+    expect(personMoodCue({ morale: 48 })).toBe("cafe");
+    expect(personMoodCue({ morale: 75 })).toBe("calmo");
+
+    // Determinismo de pickTraitForPerson
+    const t1 = pickTraitForPerson({ id: 7, role: "junior", area: "dev", seed: 1234 });
+    const t2 = pickTraitForPerson({ id: 7, role: "junior", area: "dev", seed: 1234 });
+    expect(t1).toBe(t2);
+
+    // Estagiário Proativo custa 50% do salário; Sênior Estrela produz mais
+    const company = { ...defaultCompany, city: "São Paulo" };
+    const team = defaultTeam(company);
+    const basePerson = team.people[0]!;
+    const intern = { ...basePerson, trait: "estagiario-proativo" as const };
+    const star = { ...basePerson, role: "senior" as const, trait: "senior-estrela" as const };
+    const regularSenior = { ...basePerson, role: "senior" as const, trait: null };
+    expect(personSalary(company, team, intern)).toBe(
+      Math.round(personSalary(company, team, basePerson) * 0.5),
+    );
+    expect(computePersonProductivity(star, 5)).toBeGreaterThan(
+      computePersonProductivity(regularSenior, 5),
+    );
+
+    // Sênior Estrela com salário < 110% reduz a moral dos colegas do mesmo setor
+    const peerA = { ...basePerson, id: 10, area: "dev" as const, morale: 70, trait: null };
+    const teamWithStar = {
+      ...team,
+      wageLevel: 1.0,
+      people: [{ ...star, id: 1, area: "dev" as const, morale: 70, wageLevel: 1.0 }, peerA],
+    };
+    const teamWithoutStar = {
+      ...team,
+      wageLevel: 1.0,
+      people: [
+        { ...regularSenior, id: 1, area: "dev" as const, morale: 70, wageLevel: 1.0 },
+        peerA,
+      ],
+    };
+    const mWithStar = stepPeopleMorale({
+      team: teamWithStar,
+      morale: 70,
+      reputation: 50,
+      utilization: 1,
+      day: 10,
+      rng: 42,
+    });
+    const mWithoutStar = stepPeopleMorale({
+      team: teamWithoutStar,
+      morale: 70,
+      reputation: 50,
+      utilization: 1,
+      day: 10,
+      rng: 42,
+    });
+    const peerWithStar = mWithStar.team.people.find((p) => p.id === 10)!;
+    const peerWithoutStar = mWithoutStar.team.people.find((p) => p.id === 10)!;
+    expect(peerWithStar.morale).toBeLessThan(peerWithoutStar.morale);
+
+    // stepTeamDrama é determinístico e eventualmente dispara drama nomeado quando há moral baixa / traço
+    const dramaTeam = {
+      ...team,
+      people: [
+        { ...intern, id: 1, morale: 34 },
+        { ...star, id: 2, morale: 38, wageLevel: 1.0 },
+      ],
+    };
+    let foundDrama = null;
+    for (let day = 12; day <= 90 && !foundDrama; day += 1) {
+      foundDrama = stepTeamDrama({
+        team: dramaTeam,
+        rivalNames: ["Lince Tech"],
+        day,
+        rng: 777,
+      });
+    }
+    expect(foundDrama).not.toBeNull();
+    expect(foundDrama?.subject.length).toBeGreaterThan(5);
   });
 });

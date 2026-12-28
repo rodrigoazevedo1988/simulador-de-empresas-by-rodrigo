@@ -1,9 +1,13 @@
-import { Award, Check, CircleAlert, Sparkles, X } from "lucide-react";
+import { useState } from "react";
+import { Award, Check, CircleAlert, Copy, Download, Sparkles, X } from "lucide-react";
 import { motion } from "framer-motion";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { compactMoney } from "@/config/realCompanies";
+import { councilAcidQuote, encodeChallengeCode } from "@/engine/challenges";
 import type { BoardVerdict, WeekReport, YearReview } from "@/engine/cycles";
+import { companyValuation, debtFor } from "@/engine/finance";
 import { phaseInfo, phases, type PhaseId } from "@/engine/phases";
+import { downloadShareCardPng } from "@/lib/share-card";
 import { useGame } from "@/store/game";
 import { cash, percent } from "./format";
 
@@ -86,6 +90,18 @@ export function BoardMeetingDialog({ verdict }: { verdict: BoardVerdict | null }
                 </span>
               ))}
             </div>
+            {verdict.quotes && verdict.quotes.length > 0 && (
+              <div className="board-quotes">
+                {verdict.quotes.map((item) => (
+                  <blockquote key={item.member} className="board-quote-item">
+                    <p>{item.text}</p>
+                    <footer>
+                      <strong>{item.member}</strong> · <span>{item.role}</span>
+                    </footer>
+                  </blockquote>
+                ))}
+              </div>
+            )}
             <div className="board-goals">
               {verdict.goals.map((goal) => (
                 <div key={goal.id} className={goal.met ? "met" : "missed"}>
@@ -119,6 +135,67 @@ export function BoardMeetingDialog({ verdict }: { verdict: BoardVerdict | null }
 
 export function YearReviewDialog({ review }: { review: YearReview | null }) {
   const close = useGame((state) => state.closeDialog);
+  const [copied, setCopied] = useState(false);
+  const state = useGame.getState();
+  const company = state.company;
+  const challengeCode = company
+    ? encodeChallengeCode({ company, seed: state.seed })
+    : "FUND-TECH-CA-4821";
+  const valuation = company
+    ? companyValuation({
+        company,
+        history: state.history,
+        today: state.today,
+        loans: state.loans,
+        reputation: state.reputation,
+      })
+    : 0;
+  const acid = review
+    ? councilAcidQuote({
+        kind: "ano",
+        profit: review.profit,
+        valuation,
+        reputation: state.reputation,
+        debt: debtFor(state.loans),
+        days: state.day,
+        seed: state.seed,
+      })
+    : null;
+
+  const handleCopyCode = () => {
+    void navigator.clipboard?.writeText(challengeCode);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleDownloadCard = () => {
+    if (!review || !company || !acid) return;
+    downloadShareCardPng({
+      kind: "ano",
+      companyName: company.name,
+      symbol: company.symbol,
+      accentColor: company.color,
+      headline: `Ano ${review.year} encerrado · ${review.position}º no mercado`,
+      subtitle: `${company.city} · ${company.difficulty} · ${review.awards[0] ?? "Operação em curso"}`,
+      days: state.day,
+      valuationLabel: cash(valuation, compactMoney),
+      resultLabel: "Resultado anual",
+      resultValue: cash(review.profit, compactMoney),
+      reputation: state.reputation,
+      secondaryLabel: "Receita anual",
+      secondaryValue: cash(review.revenue, compactMoney),
+      highlight: review.bestMonth
+        ? `Melhor mês: mês ${review.bestMonth.month} (${cash(review.bestMonth.result, compactMoney)})`
+        : `${review.position}º lugar na região-sede`,
+      mistake: review.worstMonth
+        ? `Ponto de atenção: mês ${review.worstMonth.month} (${cash(review.worstMonth.result, compactMoney)})`
+        : "Manter disciplina de margem sob a Selic brasileira.",
+      quote: acid.quote,
+      quoteAuthor: `${acid.author} · ${acid.role}`,
+      challengeCode,
+    });
+  };
+
   return (
     <Dialog
       open={review !== null}
@@ -171,6 +248,30 @@ export function YearReviewDialog({ review }: { review: YearReview | null }) {
                 ))}
               </div>
             )}
+            {acid && (
+              <blockquote className="board-quote-item">
+                <p>{acid.quote}</p>
+                <footer>
+                  <strong>{acid.author}</strong> · <span>{acid.role}</span>
+                </footer>
+              </blockquote>
+            )}
+            <div className="share-card-strip">
+              <div className="share-seed-meta">
+                <small>CÓDIGO DO DESAFIO</small>
+                <code>{challengeCode}</code>
+              </div>
+              <div className="share-card-actions">
+                <button type="button" className="secondary-button" onClick={handleCopyCode}>
+                  {copied ? <Check size={14} /> : <Copy size={14} />}
+                  {copied ? "Copiado" : "Copiar código"}
+                </button>
+                <button type="button" className="secondary-button" onClick={handleDownloadCard}>
+                  <Download size={14} />
+                  Baixar card PNG
+                </button>
+              </div>
+            </div>
           </>
         )}
         <button className="primary-button" onClick={() => close("year")}>

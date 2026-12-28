@@ -2041,6 +2041,517 @@ export const eventCatalog: GameEvent[] = [
       },
     ],
   },
+
+  // --------------------------------------------------- tempero brasileiro e dilemas éticos
+  {
+    id: "br-greve-caminhoneiros",
+    category: "crise",
+    trigger: "aleatorio",
+    sectors: ["industry", "retail"],
+    minDay: 35,
+    cooldownDays: 180,
+    weight: 0.4,
+    expiryDays: 4,
+    ignore: [
+      { reputation: -6 },
+      { modifier: { days: 12, label: "Rodovias travadas", capacityPct: -0.22, costPct: 0.14 } },
+    ],
+    title: "Greve de caminhoneiros trava as rodovias",
+    sender: "Logística",
+    body: "Bloqueios nas principais estradas paralisaram as transportadoras. O frete disparou e clientes já mandam áudios de quatro minutos perguntando pelo pedido.",
+    choices: [
+      {
+        id: "frete-emergencial",
+        label: "Pagar rota alternativa emergencial",
+        hint: "Preserva prazo e reputação, mas pesa no caixa.",
+        risk: "baixo",
+        effects: [{ cashMonths: -0.08, reputation: 2 }],
+      },
+      {
+        id: "transparencia",
+        label: "Comunicar atraso com transparência",
+        hint: "Evita gasto emergencial, mas reduz entregas por alguns dias.",
+        risk: "médio",
+        effects: [
+          { reputation: -2 },
+          { modifier: { days: 10, label: "Logística reduzida", capacityPct: -0.15 } },
+        ],
+      },
+      {
+        id: "atalho-segurar-frete",
+        label: "Atalho: segurar entregas e culpar a transportadora",
+        hint: "Protege o caixa hoje, mas pode explodir em reclamações depois.",
+        risk: "alto",
+        effects: [{ cashMonths: 0.12 }],
+        later: [
+          {
+            inDays: 16,
+            chance: 0.65,
+            effects: [
+              { reputation: -7, morale: -3 },
+              {
+                mail: {
+                  sender: "Atendimento",
+                  subject: "Clientes descobriram o atraso deliberado",
+                  body: "Capturas de tela dos códigos de rastreio não despachados circularam em grupos do setor. A conta chegou na reputação.",
+                },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "br-apagao-black-friday",
+    category: "crise",
+    trigger: "sazonal",
+    sectors: ["tech", "retail"],
+    month: 11,
+    dayOfMonth: 21,
+    expiryDays: 2,
+    ignore: [{ reputation: -7, morale: -5, cashMonths: -0.15 }],
+    title: "Apagão de rede no pico da Black Friday",
+    sender: "Infraestrutura",
+    body: "Justamente no horário de maior tráfego do ano, o link principal e o servidor de pagamento oscilaram. O comercial chama de 'oportunidade de resiliência'; os clientes chamam de queda.",
+    choices: [
+      {
+        id: "redundancia",
+        label: "Ativar nuvem redundante de emergência",
+        hint: "Salva a data e reforça a imagem de confiabilidade.",
+        risk: "baixo",
+        effects: [
+          { cashMonths: -0.12, reputation: 3 },
+          { modifier: { days: 6, label: "Operação blindada", demandPct: 0.1 } },
+        ],
+      },
+      {
+        id: "fila-manual",
+        label: "Assumir a instabilidade e abrir fila de espera",
+        hint: "Segura parte das vendas sem estourar o caixa.",
+        risk: "médio",
+        effects: [
+          { reputation: -2, morale: -2 },
+          { modifier: { days: 4, label: "Fila de espera", capacityPct: -0.12 } },
+        ],
+      },
+      {
+        id: "atalho-maquiar",
+        label: "Atalho: publicar 'manutenção programada' e segurar estornos",
+        hint: "Evita desembolso imediato, mas arrisca desgaste público severo.",
+        risk: "alto",
+        effects: [{ cashMonths: 0.15 }],
+        later: [
+          {
+            inDays: 14,
+            chance: 0.7,
+            effects: [
+              { reputation: -9, cashMonths: -0.25 },
+              {
+                mail: {
+                  sender: "Imprensa",
+                  subject: "Reclamações da Black Friday ganham tração",
+                  body: "Consumidores apontaram a 'manutenção programada' no meio da sexta-feira. Foi preciso liberar estornos e notas de esclarecimento.",
+                },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "br-copom-surpresa",
+    category: "macro",
+    trigger: "aleatorio",
+    minDay: 35,
+    cooldownDays: 180,
+    weight: 0.4,
+    expiryDays: 4,
+    ignore: [{ selic: 0.005, morale: -2 }],
+    title: "Copom surpreende o mercado às 18h30",
+    sender: "Tesouraria",
+    body: "O comunicado veio mais duro que o consenso da Faria Lima e a taxa básica sobe de surpresa. Planilhas de valuation estão sendo refeitas à meia-noite.",
+    choices: [
+      {
+        id: "caixa-defensivo",
+        label: "Adotar postura defensiva de caixa",
+        hint: "Enxuga custos temporariamente para atravessar juros mais altos.",
+        risk: "baixo",
+        effects: [
+          { selic: 0.005 },
+          { modifier: { days: 20, label: "Disciplina de caixa", costPct: -0.06 } },
+        ],
+      },
+      {
+        id: "manter-plano",
+        label: "Absorver o aperto sem frear a operação",
+        hint: "Mantém a demanda intacta, mas o crédito fica mais caro.",
+        risk: "médio",
+        effects: [{ selic: 0.005 }],
+      },
+    ],
+  },
+  {
+    id: "br-processo-trabalhista",
+    category: "equipe",
+    trigger: "aleatorio",
+    minDay: 45,
+    cooldownDays: 160,
+    weight: 0.4,
+    expiryDays: 5,
+    ignore: [{ cashMonths: -0.45, morale: -5 }],
+    title: "Processo trabalhista surpresa na mesa do jurídico",
+    sender: "Jurídico",
+    body: "Um antigo prestador protocolou ação anexando mensagens de domingo à noite com 'só um alinhamento rápido'. O escritório de advocacia pede direção ainda esta semana.",
+    choices: [
+      {
+        id: "acordo-rapido",
+        label: "Fechar acordo na primeira audiência",
+        hint: "Encerra o assunto rápido e evita ruído interno.",
+        risk: "baixo",
+        effects: [{ cashMonths: -0.12, morale: 1 }],
+      },
+      {
+        id: "politica-desconexao",
+        label: "Fazer acordo e instituir política de desconexão",
+        hint: "Custa um pouco mais agora, mas eleva a moral do time.",
+        risk: "baixo",
+        effects: [{ cashMonths: -0.24, morale: 5, reputation: 2 }],
+      },
+      {
+        id: "empurrar-justica",
+        label: "Contestar tudo e empurrar o processo",
+        hint: "Não sai caixa hoje, mas a condenação futura pode dobrar.",
+        risk: "alto",
+        effects: [{ morale: -3 }],
+        later: [
+          {
+            inDays: 35,
+            chance: 0.6,
+            effects: [
+              { cashMonths: -0.85, reputation: -4 },
+              {
+                mail: {
+                  sender: "Jurídico",
+                  subject: "Sentença desfavorável na ação trabalhista",
+                  body: "O juiz manteve o pedido com juros e honorários. O custo ficou bem acima do acordo inicial.",
+                },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "br-cafezinho-b2b",
+    category: "cliente",
+    trigger: "aleatorio",
+    minDay: 15,
+    cooldownDays: 95,
+    weight: 0.5,
+    expiryDays: 4,
+    ignore: [{ reputation: -2 }],
+    title: "O cafezinho estratégico com o diretor B2B",
+    sender: "Comercial",
+    body: "Depois de dois áudios longos e um 'vamos tomar um café sem compromisso na terça', um comprador relevante quer fechar um contrato anual — mas exige resposta hoje.",
+    choices: [
+      {
+        id: "ir-cafe",
+        label: "Ir pessoalmente e negociar com calma",
+        hint: "Constrói relação sólida com margem saudável.",
+        risk: "baixo",
+        effects: [
+          { cashMonths: 0.22, reputation: 3 },
+          { modifier: { days: 20, label: "Conta B2B alinhada", demandPct: 0.08 } },
+        ],
+      },
+      {
+        id: "proposta-seca",
+        label: "Enviar proposta padrão por e-mail",
+        hint: "Sem custo de agenda, mas conversão menor.",
+        risk: "baixo",
+        effects: [{ cashMonths: 0.08 }],
+      },
+      {
+        id: "atalho-prometer-prazo",
+        label: "Atalho: prometer entrega impossível para assinar na hora",
+        hint: "Adiantamento gordo hoje, mas a operação pode não aguentar.",
+        risk: "alto",
+        effects: [{ cashMonths: 0.55 }],
+        later: [
+          {
+            inDays: 18,
+            chance: 0.65,
+            effects: [
+              { reputation: -8, morale: -5, cashMonths: -0.3 },
+              {
+                mail: {
+                  sender: "Comercial",
+                  subject: "Cláusula de multa acionada pelo cliente B2B",
+                  body: "Não conseguimos cumprir o prazo prometido no café. O cliente aplicou multa contratual e esfriou futuras indicações.",
+                },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "br-vigilancia-sanitaria",
+    category: "governo",
+    trigger: "aleatorio",
+    sectors: ["food"],
+    minDay: 20,
+    cooldownDays: 120,
+    weight: 0.5,
+    expiryDays: 3,
+    ignore: [{ cashMonths: -0.5, reputation: -8 }],
+    title: "Fiscalização surpresa da Vigilância Sanitária",
+    sender: "Operações",
+    body: "Os fiscais chegaram antes da abertura pedindo registros de temperatura, validade e higienização da cozinha. O relatório sai até o fim da semana.",
+    choices: [
+      {
+        id: "adequacao-total",
+        label: "Fazer adequação completa e transformar em selo",
+        hint: "Exige investimento rápido, mas vira argumento de confiança.",
+        risk: "baixo",
+        effects: [{ cashMonths: -0.18, quality: 3, reputation: 4 }],
+      },
+      {
+        id: "ajuste-minimo",
+        label: "Cumprir apenas as exigências básicas",
+        hint: "Resolve sem abalo, sem ganho extra de imagem.",
+        risk: "baixo",
+        effects: [{ cashMonths: -0.1 }],
+      },
+      {
+        id: "atalho-adiar-reforma",
+        label: "Atalho: maquiar planilhas e adiar o conserto da câmara fria",
+        hint: "Economiza hoje, mas a reinspeção pode interditar a operação.",
+        risk: "alto",
+        effects: [{ cashMonths: 0.1 }],
+        later: [
+          {
+            inDays: 20,
+            chance: 0.7,
+            effects: [
+              { cashMonths: -0.65, reputation: -10 },
+              { modifier: { days: 8, label: "Interdição parcial", capacityPct: -0.25 } },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "etica-materia-prima",
+    category: "proposta",
+    trigger: "aleatorio",
+    minDay: 20,
+    cooldownDays: 110,
+    weight: 0.4,
+    expiryDays: 4,
+    ignore: [{ morale: -2 }],
+    title: "Fornecedor oferece insumo 'quase idêntico' 30% mais barato",
+    sender: "Compras",
+    body: "Um representante apareceu com um lote fora de especificação e garantiu, em voz baixa, que 'o cliente final só percebe se olhar com lupa'. O alívio de margem é imediato.",
+    choices: [
+      {
+        id: "manter-padrao",
+        label: "Recusar e preservar o padrão de qualidade",
+        hint: "Mantém a marca limpa e a equipe orgulhosa do produto.",
+        risk: "baixo",
+        effects: [
+          { reputation: 2, morale: 1 },
+          { modifier: { days: 20, label: "Fornecedor fidelizado", costPct: -0.03 } },
+        ],
+      },
+      {
+        id: "negociar-legitimo",
+        label: "Negociar desconto legítimo por volume no fornecedor atual",
+        hint: "Ganho modesto e seguro de custo sem risco ético.",
+        risk: "baixo",
+        effects: [{ modifier: { days: 25, label: "Desconto negociado", costPct: -0.05 } }],
+      },
+      {
+        id: "atalho-insumo-inferior",
+        label: "Atalho: comprar o lote inferior para reforçar o caixa",
+        hint: "Caixa e margem sobem já, mas qualidade e reputação ficam sob risco.",
+        risk: "alto",
+        effects: [
+          { cashMonths: 0.32, quality: -3 },
+          { modifier: { days: 20, label: "Insumo segunda linha", costPct: -0.16 } },
+        ],
+        later: [
+          {
+            inDays: 22,
+            chance: 0.65,
+            effects: [
+              { reputation: -9, quality: -4, cashMonths: -0.35 },
+              {
+                mail: {
+                  sender: "Atendimento",
+                  subject: "Onda de devoluções pelo lote alternativo",
+                  body: "O famoso 'ninguém percebe' durou três semanas. As devoluções cresceram e clientes pedem explicações públicas.",
+                },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "etica-marketing-agressivo",
+    category: "proposta",
+    trigger: "aleatorio",
+    minDay: 24,
+    cooldownDays: 120,
+    weight: 0.4,
+    expiryDays: 4,
+    ignore: [{ reputation: -2 }],
+    title: "Agência sugere campanha com promessas no limite",
+    sender: "Marketing",
+    body: "A apresentação veio cheia de gráficos em inglês e uma peça agressiva: promessas amplas no título e todas as exceções em corpo 7 no rodapé.",
+    choices: [
+      {
+        id: "campanha-honesta",
+        label: "Cortar exageros e rodar mensagem transparente",
+        hint: "Crescimento menor no curto prazo, mas reputação sólida.",
+        risk: "baixo",
+        effects: [
+          { cashMonths: -0.06, reputation: 3 },
+          { modifier: { days: 18, label: "Campanha transparente", demandPct: 0.08 } },
+        ],
+      },
+      {
+        id: "recusar-agencia",
+        label: "Arquivar a proposta",
+        hint: "Sem custo e sem exposição.",
+        risk: "baixo",
+        effects: none,
+      },
+      {
+        id: "atalho-promessa-exagerada",
+        label: "Atalho: aprovar a campanha agressiva como está",
+        hint: "Dispara a demanda agora, mas pode render notificação e desgaste.",
+        risk: "alto",
+        effects: [
+          { cashMonths: -0.1 },
+          { modifier: { days: 16, label: "Campanha hiperbólica", demandPct: 0.24 } },
+        ],
+        later: [
+          {
+            inDays: 24,
+            chance: 0.65,
+            effects: [
+              { reputation: -10, cashMonths: -0.35 },
+              {
+                mail: {
+                  sender: "Jurídico",
+                  subject: "Notificação por publicidade enganosa",
+                  body: "O asterisco no rodapé não convenceu o órgão de defesa do consumidor. Campanha suspensa e multa aplicada.",
+                },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "etica-jeitinho-imposto",
+    category: "governo",
+    trigger: "aleatorio",
+    minDay: 45,
+    cooldownDays: 160,
+    weight: 0.4,
+    expiryDays: 5,
+    ignore: [{ reputation: -2 }],
+    title: "Proposta de 'engenharia tributária criativa'",
+    sender: "Consultoria Externa",
+    body: "Um consultor indicou um atalho contábil para reclassificar parte da receita e aliviar o caixa imediatamente. Ele garante que 'todo mundo na avenida faz'.",
+    choices: [
+      {
+        id: "recusar-atalho",
+        label: "Manter apuração regular e agradecer a visita",
+        hint: "Zero exposição fiscal e governança intacta.",
+        risk: "baixo",
+        effects: [{ reputation: 2 }],
+      },
+      {
+        id: "revisao-legal",
+        label: "Contratar revisão tributária conservadora",
+        hint: "Custa um pouco agora, mas traz eficiência segura.",
+        risk: "baixo",
+        effects: [
+          { cashMonths: -0.12 },
+          { modifier: { days: 45, label: "Eficiência fiscal legal", costPct: -0.04 } },
+        ],
+      },
+      {
+        id: "atalho-jeitinho-fiscal",
+        label: "Atalho: aplicar o jeitinho no imposto deste ciclo",
+        hint: "Alivia forte o caixa hoje, mas pode disparar auditoria externa.",
+        risk: "alto",
+        effects: [{ cashMonths: 0.55 }],
+        later: [
+          {
+            inDays: 35,
+            chance: 0.6,
+            effects: [{ reputation: -6, cashMonths: -0.45 }],
+            followUp: "cadeia-auditoria",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "equipe-assedio-rival",
+    category: "equipe",
+    trigger: "condicao",
+    minDay: 18,
+    cooldownDays: 75,
+    expiryDays: 4,
+    when: (ctx) => ctx.morale < 48,
+    ignore: [{ morale: -5 }],
+    title: "Fofoca de corredor: concorrente sondou gente da casa",
+    sender: "Recursos Humanos",
+    body: "O assunto correu na copa antes do almoço: um concorrente abordou gente-chave da operação oferecendo pacote agressivo e promessa de 'cultura mais leve'.",
+    choices: [
+      {
+        id: "reajuste-retencao",
+        label: "Aprovar pacote de retenção e abrir conversa franca",
+        hint: "Estanca o boato e recupera a moral da equipe.",
+        risk: "baixo",
+        effects: [{ cashMonths: -0.14, morale: 7 }],
+      },
+      {
+        id: "plano-carreira",
+        label: "Apresentar plano claro de metas e reconhecimento",
+        hint: "Sem mexer no caixa agora, mas efeito moderado.",
+        risk: "médio",
+        effects: [{ morale: 3 }],
+      },
+      {
+        id: "ignorar-fofoca",
+        label: "Tratar como blefe de mercado",
+        hint: "Economiza hoje, mas o clima pode azedar.",
+        risk: "alto",
+        effects: [{ morale: -4 }],
+        later: [
+          {
+            inDays: 14,
+            chance: 0.5,
+            effects: [{ morale: -5, reputation: -2 }],
+          },
+        ],
+      },
+    ],
+  },
 ];
 
 export const eventById = (id: string): GameEvent | undefined =>

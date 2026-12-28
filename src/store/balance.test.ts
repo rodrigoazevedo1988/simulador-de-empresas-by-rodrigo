@@ -51,8 +51,8 @@ function activeDay() {
 }
 
 function playYear(company: Company, policy: "passive" | "active") {
-  useGame.getState().start(company);
-  useGame.setState({ rng: 42 });
+  useGame.getState().start(company, 2026);
+  useGame.setState({ rng: 2026 });
   const startCash = useGame.getState().cash;
   for (let day = 1; day <= 360; day += 1) {
     if (policy === "active") activeDay();

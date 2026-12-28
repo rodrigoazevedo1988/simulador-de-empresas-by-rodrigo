@@ -1,7 +1,11 @@
-import { ArrowRight, CircleAlert, Scale, ShieldAlert } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, Check, CircleAlert, Copy, Download, Scale, ShieldAlert } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { compactMoney } from "@/config/realCompanies";
+import { councilAcidQuote, encodeChallengeCode } from "@/engine/challenges";
+import { companyValuation } from "@/engine/finance";
 import { RECOVERY_DAYS, RED_DAYS } from "@/engine/insolvency";
+import { downloadShareCardPng } from "@/lib/share-card";
 import { autopsyOf, recoveryDays, useGame } from "@/store/game";
 import { cash } from "./format";
 
@@ -81,9 +85,64 @@ export function AutopsyDialog({ onHome }: { onHome: () => void }) {
   const bankrupt = useGame((state) => state.insolvency.level === "falencia");
   const permanent = useGame((state) => state.company?.permanentFailure ?? false);
   const reorganize = useGame((state) => state.reorganize);
+  const [copied, setCopied] = useState(false);
   if (!bankrupt) return null;
   // A partida fica congelada na falência: o estado não muda enquanto esta tela está aberta.
-  const report = autopsyOf(useGame.getState());
+  const state = useGame.getState();
+  const company = state.company;
+  const report = autopsyOf(state);
+  const challengeCode = company
+    ? encodeChallengeCode({ company, seed: state.seed })
+    : "FUND-TECH-CA-4821";
+  const valuation = company
+    ? companyValuation({
+        company,
+        history: state.history,
+        today: state.today,
+        loans: state.loans,
+        reputation: state.reputation,
+      })
+    : 0;
+  const acid = councilAcidQuote({
+    kind: "falencia",
+    profit: -report.debt,
+    valuation,
+    reputation: state.reputation,
+    debt: report.debt,
+    days: report.days,
+    seed: state.seed,
+  });
+
+  const handleCopyCode = () => {
+    void navigator.clipboard?.writeText(challengeCode);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleDownloadCard = () => {
+    if (!company) return;
+    downloadShareCardPng({
+      kind: "falencia",
+      companyName: company.name,
+      symbol: company.symbol,
+      accentColor: company.color,
+      headline: `Falência decretada no dia ${report.days}`,
+      subtitle: `${company.city} · ${company.difficulty} · ${report.negativeDays} dias no vermelho`,
+      days: report.days,
+      valuationLabel: cash(valuation, compactMoney),
+      resultLabel: "Dívida final",
+      resultValue: cash(report.debt, compactMoney),
+      reputation: state.reputation,
+      secondaryLabel: "Receita acumulada",
+      secondaryValue: cash(report.cumulativeRevenue, compactMoney),
+      highlight: `Resistiu ${report.days} dias no mercado brasileiro com ${cash(report.cumulativeRevenue, compactMoney)} faturados.`,
+      mistake: report.causes[0]?.title ?? "Caixa negativo prolongado acima do prazo legal.",
+      quote: acid.quote,
+      quoteAuthor: `${acid.author} · ${acid.role}`,
+      challengeCode,
+    });
+  };
+
   return (
     <Dialog open>
       <DialogContent
@@ -129,6 +188,28 @@ export function AutopsyDialog({ onHome }: { onHome: () => void }) {
               <li key={lesson}>{lesson}</li>
             ))}
           </ul>
+        </div>
+        <blockquote className="board-quote-item">
+          <p>{acid.quote}</p>
+          <footer>
+            <strong>{acid.author}</strong> · <span>{acid.role}</span>
+          </footer>
+        </blockquote>
+        <div className="share-card-strip">
+          <div className="share-seed-meta">
+            <small>DESAFIE ALGUÉM NESTA SEED</small>
+            <code>{challengeCode}</code>
+          </div>
+          <div className="share-card-actions">
+            <button type="button" className="secondary-button" onClick={handleCopyCode}>
+              {copied ? <Check size={14} /> : <Copy size={14} />}
+              {copied ? "Copiado" : "Copiar código"}
+            </button>
+            <button type="button" className="secondary-button" onClick={handleDownloadCard}>
+              <Download size={14} />
+              Baixar card PNG
+            </button>
+          </div>
         </div>
         {permanent ? (
           <>
