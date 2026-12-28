@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-labelledby="banner-title banner-desc">
+  <title id="banner-title">Simulador de Empresas - By Rodrigo</title>
+  <desc id="banner-desc">Banner animado: um escritório isométrico com pessoas trabalhando e andando, um monitor com gráfico de vendas, luzes que alternam entre calmo e alerta, e cartões de caixa e expediente.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0a0c0f"/>
+      <stop offset="1" stop-color="#060709"/>
+    </linearGradient>
+    <radialGradient id="lampCalm">
+      <stop offset="0" stop-color="#e88858" stop-opacity=".46"/>
+      <stop offset="1" stop-color="#e88858" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lampAlert">
+      <stop offset="0" stop-color="#ed534e" stop-opacity=".58"/>
+      <stop offset="1" stop-color="#ed534e" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M36 0H0V36" fill="none" stroke="#eae6de" stroke-opacity=".035"/>
+    </pattern>
+  </defs>
+  <style>
+    .sans{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}
+    .mono{font-family:ui-monospace,'SFMono-Regular','Cascadia Mono','Segoe UI Mono',Consolas,'Liberation Mono',monospace}
+    .pulse{animation:pulse 2.4s ease-in-out infinite}
+    .bob{animation:bob 1.6s ease-in-out infinite}
+    .bar{fill:#72cfb8;transform-box:fill-box;transform-origin:50% 100%;animation:grow 2.8s ease-in-out infinite}
+    .walk1{animation:walk1 18s ease-in-out infinite}
+    .walk2{animation:walk2 22s ease-in-out infinite}
+    .led{animation:pulse 1.4s steps(2,jump-none) infinite}
+    .sway{animation:sway 5s ease-in-out infinite}
+    .trend{stroke-dasharray:180;stroke-dashoffset:180;animation:draw 4s ease-in-out infinite alternate}
+    .daylight{animation:daylight 12s ease-in-out infinite}
+    .glow-calm{animation:calm 12s ease-in-out infinite}
+    .glow-alert{animation:alert 12s ease-in-out infinite}
+    .cash1{animation:cash1 9s linear infinite}
+    .cash2{animation:cash2 9s linear infinite}
+    .cash3{animation:cash3 9s linear infinite}
+    .hand{animation:spin 6s linear infinite}
+    .toast{animation:toast 4.5s ease-out infinite}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+    @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.6px)}}
+    @keyframes grow{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+    @keyframes walk1{0%,100%{transform:translate(0,0)}50%{transform:translate(165.6px,82.8px)}}
+    @keyframes walk2{0%,100%{transform:translate(0,0)}50%{transform:translate(-165.6px,-82.8px)}}
+    @keyframes sway{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+    @keyframes draw{to{stroke-dashoffset:0}}
+    @keyframes daylight{0%,70%,100%{opacity:0}85%{opacity:.22}}
+    @keyframes calm{0%,62%,100%{opacity:1}78%,92%{opacity:.15}}
+    @keyframes alert{0%,62%,100%{opacity:0}78%,92%{opacity:1}}
+    @keyframes cash1{0%,31%{opacity:1}33%,98%{opacity:0}100%{opacity:1}}
+    @keyframes cash2{0%,31%{opacity:0}33%,64%{opacity:1}66%,100%{opacity:0}}
+    @keyframes cash3{0%,64%{opacity:0}66%,97%{opacity:1}100%{opacity:0}}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    @keyframes toast{0%{opacity:0;transform:translateY(10px)}12%{opacity:1;transform:translateY(0)}80%{opacity:1;transform:translateY(-4px)}100%{opacity:0;transform:translateY(-12px)}}
+    @media (prefers-reduced-motion:reduce){*{animation:none!important}.trend{stroke-dashoffset:0}.toast,.cash2,.cash3,.glow-alert,.daylight{opacity:0}.cash1{opacity:1}}
+  </style>
+
+  <rect width="1200" height="420" rx="18" fill="url(#bg)"/>
+  <rect width="1200" height="420" rx="18" fill="url(#grid)"/>
+
+  <!-- Bloco de texto -->
+  <circle class="pulse" cx="64" cy="83" r="4.5" fill="#e88858"/>
+  <text class="mono" x="78" y="88" font-size="14" fill="#e88858" letter-spacing="3">SIMULADOR DE EMPRESAS</text>
+  <text class="sans" x="58" y="158" font-size="60" font-weight="800" fill="#eae6de" letter-spacing="-1.5">Simulador</text>
+  <text class="sans" x="58" y="220" font-size="60" font-weight="800" fill="#eae6de" letter-spacing="-1.5">de Empresas</text>
+  <text class="mono" x="60" y="258" font-size="16" fill="#e88858" letter-spacing="4">BY RODRIGO</text>
+  <text class="sans" x="60" y="302" font-size="18" fill="#7e848a">Funde ou assume uma empresa e conduza cada dia</text>
+  <text class="sans" x="60" y="327" font-size="18" fill="#7e848a">de dentro do escritório.</text>
+  <g transform="translate(60 352)"><rect width="100.7" height="28" rx="14" fill="#131519" stroke="#2d3135"/><text class="mono" x="13" y="19" font-size="13" fill="#7e848a" letter-spacing=".5">4 setores</text></g><g transform="translate(171 352)"><rect width="167.10000000000002" height="28" rx="14" fill="#131519" stroke="#2d3135"/><text class="mono" x="13" y="19" font-size="13" fill="#7e848a" letter-spacing=".5">10 cenários reais</text></g><g transform="translate(348 352)"><rect width="150.5" height="28" rx="14" fill="#131519" stroke="#2d3135"/><text class="mono" x="13" y="19" font-size="13" fill="#e88858" letter-spacing=".5">Escritório vivo</text></g>
+
+  <!-- Escritório isométrico -->
+  <g transform="translate(708 190) scale(1.12) translate(-708 -190)">
+    <polygon points="690,132 510,222 510,122 690,32" fill="#2c3136"/><polygon points="690,132 906,240 906,140 690,32" fill="#20252a"/><line x1="690" y1="32" x2="690" y2="132" stroke="#3f464c" stroke-width="1.5"/><line x1="690" y1="32" x2="906" y2="140" stroke="#3f464c" stroke-width="1.5"/><line x1="690" y1="32" x2="510" y2="122" stroke="#3f464c" stroke-width="1.5"/>
+<polygon points="510,222 726,330 726,340 510,232" fill="#221c15"/><polygon points="906,240 726,330 726,340 906,250" fill="#18130e"/><polygon points="690,132 906,240 726,330 510,222" fill="#463b30"/><line x1="726" y1="150" x2="546" y2="240" stroke="#584e43" stroke-width="1" opacity=".55"/><line x1="762" y1="168" x2="582" y2="258" stroke="#584e43" stroke-width="1" opacity=".55"/><line x1="798" y1="186" x2="618" y2="276" stroke="#584e43" stroke-width="1" opacity=".55"/><line x1="834" y1="204" x2="654" y2="294" stroke="#584e43" stroke-width="1" opacity=".55"/><line x1="870" y1="222" x2="690" y2="312" stroke="#584e43" stroke-width="1" opacity=".55"/><line x1="654" y1="150" x2="870" y2="258" stroke="#584e43" stroke-width="1" opacity=".55"/><line x1="618" y1="168" x2="834" y2="276" stroke="#584e43" stroke-width="1" opacity=".55"/><line x1="582" y1="186" x2="798" y2="294" stroke="#584e43" stroke-width="1" opacity=".55"/><line x1="546" y1="204" x2="762" y2="312" stroke="#584e43" stroke-width="1" opacity=".55"/>
+<g transform="matrix(-1 0.5 0 1 643.2 69.4)">
+  <rect width="126" height="52" fill="#20272e"/>
+  <rect x="5" y="5" width="54" height="42" fill="#4e7c8d"/>
+  <rect x="65" y="5" width="56" height="42" fill="#4e7c8d"/>
+  <path d="M5 47V33h9V25h10v8h8V19h12v28zM65 47V29h10V21h9v10h8V27h11v20z" fill="#3a5a6b" opacity=".8"/>
+  <rect class="daylight" x="5" y="5" width="116" height="42" fill="#e88858" opacity="0"/>
+</g>
+<g transform="matrix(1 0.5 0 1 740.4 73.2)">
+  <rect width="150" height="46" rx="3" fill="#010203"/>
+  <rect x="4" y="4" width="142" height="38" fill="#1c2229"/>
+  <text class="mono" x="12" y="19" font-size="11" fill="#e88858" letter-spacing="1.5">MERCADO</text>
+  <polyline class="trend" points="12,36 38,30 62,33 88,22 114,25 138,12" fill="none" stroke="#72cfb8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<polygon points="861,179.3 880.8,189.2 880.8,247.2 861,237.3" fill="#1b2025"/><polygon points="897,181.1 880.8,189.2 880.8,247.2 897,239.1" fill="#010203"/><polygon points="877.2,171.2 897,181.1 880.8,189.2 861,179.3" fill="#3f464c"/><circle class="led" cx="888.7" cy="193.6" r="1.8" fill="#e88858" style="animation-delay:0s"/><circle class="led" cx="888.7" cy="204.6" r="1.8" fill="#76c195" style="animation-delay:0.4s"/><circle class="led" cx="888.7" cy="215.6" r="1.8" fill="#e88858" style="animation-delay:0.8s"/><circle class="led" cx="888.7" cy="226.6" r="1.8" fill="#76c195" style="animation-delay:1.2000000000000002s"/>
+<polygon points="675.6,140.8 690,148 690,159 675.6,151.8" fill="#6a4e3f"/><polygon points="704.4,140.8 690,148 690,159 704.4,151.8" fill="#543c30"/><polygon points="690,133.6 704.4,140.8 690,148 675.6,140.8" fill="#876655"/>
+  <g class="sway" style="transform-origin:690px 139.8px">
+    <ellipse cx="690" cy="125.8" rx="9" ry="13" fill="#1a4527"/>
+    <ellipse cx="683" cy="131.8" rx="6" ry="10" fill="#417b50"/>
+    <ellipse cx="697" cy="130.8" rx="6" ry="10" fill="#417b50"/>
+  </g>
+<polygon points="787.2,191.8 841.2,218.8 841.2,227.8 787.2,200.8" fill="#6d513c"/><polygon points="843.4,217.7 841.2,218.8 841.2,227.8 843.4,226.7" fill="#5a422f"/><polygon points="789.4,190.7 843.4,217.7 841.2,218.8 787.2,191.8" fill="#6d513c"/><polygon points="756.2,203.7 759.8,205.5 759.8,219.5 756.2,217.7" fill="#6d513c"/><polygon points="789.4,190.7 759.8,205.5 759.8,219.5 789.4,204.7" fill="#5a422f"/><polygon points="785.8,188.9 789.4,190.7 759.8,205.5 756.2,203.7" fill="#6d513c"/><polygon points="813.8,232.5 817.4,234.3 817.4,248.3 813.8,246.5" fill="#6d513c"/><polygon points="847,219.5 817.4,234.3 817.4,248.3 847,233.5" fill="#5a422f"/><polygon points="843.4,217.7 847,219.5 817.4,234.3 813.8,232.5" fill="#6d513c"/><polygon points="754.8,200.4 816,231 816,235 754.8,204.4" fill="#6d513c"/><polygon points="848.4,214.8 816,231 816,235 848.4,218.8" fill="#5a422f"/><polygon points="787.2,184.2 848.4,214.8 816,231 754.8,200.4" fill="#ac835f"/><polygon points="801.6,198.2 808.8,201.8 808.8,205.8 801.6,202.2" fill="#1b2025"/><polygon points="815.3,198.6 808.8,201.8 808.8,205.8 815.3,202.6" fill="#010203"/><polygon points="808.1,195 815.3,198.6 808.8,201.8 801.6,198.2" fill="#1b2025"/><polygon points="789,164.3 832.2,185.9 832.2,209.9 789,188.3" fill="#141b23"/><polygon points="835.8,184.1 832.2,185.9 832.2,209.9 835.8,208.1" fill="#010203"/><polygon points="792.6,162.5 835.8,184.1 832.2,185.9 789,164.3" fill="#1b2025"/><polygon points="775.3,204.3 804.1,218.7 804.1,220.7 775.3,206.3" fill="#141b23"/><polygon points="814.2,213.7 804.1,218.7 804.1,220.7 814.2,215.7" fill="#010203"/><polygon points="785.4,199.3 814.2,213.7 804.1,218.7 775.3,204.3" fill="#485159"/><g transform="matrix(1 0.5 0 1 790.4 167.4)"><rect width="39.6" height="20" fill="#275860"/><rect class="bar" x="5" y="7" width="2.1" height="10" rx="1" style="animation-delay:0s"/><rect class="bar" x="10.1" y="1" width="2.1" height="16" rx="1" style="animation-delay:0.3s"/><rect class="bar" x="15.2" y="5" width="2.1" height="12" rx="1" style="animation-delay:0.7s"/><rect class="bar" x="20.4" y="-2" width="2.1" height="19" rx="1" style="animation-delay:1s"/><rect class="bar" x="25.5" y="3" width="2.1" height="14" rx="1" style="animation-delay:1.4s"/><rect x="0" y="0" width="39.6" height="20" fill="none" stroke="#141b23" stroke-width="1.5"/></g>
+<polygon points="758,230.5 773.9,238.4 773.9,247.4 758,239.5" fill="#141b23"/><polygon points="789.7,230.5 773.9,238.4 773.9,247.4 789.7,239.5" fill="#010203"/><polygon points="773.9,222.5 789.7,230.5 773.9,238.4 758,230.5" fill="#2b343d"/>
+<g>
+    <ellipse cx="773.9" cy="239.5" rx="9" ry="4.5" fill="#010203" opacity=".45"/>
+    <rect x="767.9" y="211.5" width="12" height="19" rx="6" fill="#e88858"/>
+    <g class="bob" style="animation-delay:0s"><circle cx="773.9" cy="206.5" r="5.6" fill="#d1a383"/><path d="M768.3 205.5a5.6 5.6 0 0 1 11.2 0z" fill="#281912"/></g>
+  </g>
+<polygon points="700.8,148.6 754.8,175.6 754.8,184.6 700.8,157.6" fill="#6d513c"/><polygon points="757,174.5 754.8,175.6 754.8,184.6 757,183.5" fill="#5a422f"/><polygon points="703,147.5 757,174.5 754.8,175.6 700.8,148.6" fill="#6d513c"/><polygon points="669.8,160.5 673.4,162.3 673.4,176.3 669.8,174.5" fill="#6d513c"/><polygon points="703,147.5 673.4,162.3 673.4,176.3 703,161.5" fill="#5a422f"/><polygon points="699.4,145.7 703,147.5 673.4,162.3 669.8,160.5" fill="#6d513c"/><polygon points="727.4,189.3 731,191.1 731,205.1 727.4,203.3" fill="#6d513c"/><polygon points="760.6,176.3 731,191.1 731,205.1 760.6,190.3" fill="#5a422f"/><polygon points="757,174.5 760.6,176.3 731,191.1 727.4,189.3" fill="#6d513c"/><polygon points="668.4,157.2 729.6,187.8 729.6,191.8 668.4,161.2" fill="#6d513c"/><polygon points="762,171.6 729.6,187.8 729.6,191.8 762,175.6" fill="#5a422f"/><polygon points="700.8,141 762,171.6 729.6,187.8 668.4,157.2" fill="#ac835f"/><polygon points="715.2,155 722.4,158.6 722.4,162.6 715.2,159" fill="#1b2025"/><polygon points="728.9,155.4 722.4,158.6 722.4,162.6 728.9,159.4" fill="#010203"/><polygon points="721.7,151.8 728.9,155.4 722.4,158.6 715.2,155" fill="#1b2025"/><polygon points="702.6,121.1 745.8,142.7 745.8,166.7 702.6,145.1" fill="#141b23"/><polygon points="749.4,140.9 745.8,142.7 745.8,166.7 749.4,164.9" fill="#010203"/><polygon points="706.2,119.3 749.4,140.9 745.8,142.7 702.6,121.1" fill="#1b2025"/><polygon points="688.9,161.1 717.7,175.5 717.7,177.5 688.9,163.1" fill="#141b23"/><polygon points="727.8,170.5 717.7,175.5 717.7,177.5 727.8,172.5" fill="#010203"/><polygon points="699,156.1 727.8,170.5 717.7,175.5 688.9,161.1" fill="#485159"/><g transform="matrix(1 0.5 0 1 704 124.2)"><rect width="39.6" height="20" fill="#275860"/><rect class="bar" x="5" y="3" width="2.1" height="14" rx="1" style="animation-delay:0s"/><rect class="bar" x="10.1" y="9" width="2.1" height="8" rx="1" style="animation-delay:0.3s"/><rect class="bar" x="15.2" y="0" width="2.1" height="17" rx="1" style="animation-delay:0.7s"/><rect class="bar" x="20.4" y="6" width="2.1" height="11" rx="1" style="animation-delay:1s"/><rect class="bar" x="25.5" y="-1" width="2.1" height="18" rx="1" style="animation-delay:1.4s"/><rect x="0" y="0" width="39.6" height="20" fill="none" stroke="#141b23" stroke-width="1.5"/></g>
+<polygon points="671.6,187.3 687.5,195.2 687.5,204.2 671.6,196.3" fill="#141b23"/><polygon points="703.3,187.3 687.5,195.2 687.5,204.2 703.3,196.3" fill="#010203"/><polygon points="687.5,179.3 703.3,187.3 687.5,195.2 671.6,187.3" fill="#2b343d"/>
+<g>
+    <ellipse cx="687.5" cy="196.3" rx="9" ry="4.5" fill="#010203" opacity=".45"/>
+    <rect x="681.5" y="168.3" width="12" height="19" rx="6" fill="#7c7596"/>
+    <g class="bob" style="animation-delay:0.5s"><circle cx="687.5" cy="163.3" r="5.6" fill="#d1a383"/><path d="M681.9 162.3a5.6 5.6 0 0 1 11.2 0z" fill="#281912"/></g>
+  </g>
+<g class="walk1"><g>
+    <ellipse cx="627" cy="188.7" rx="9" ry="4.5" fill="#010203" opacity=".45"/>
+    <rect x="621" y="164.7" width="12" height="24" rx="6" fill="#558198"/>
+    <g class="bob" style="animation-delay:0.2s"><circle cx="627" cy="159.7" r="5.6" fill="#d1a383"/><path d="M621.4 158.7a5.6 5.6 0 0 1 11.2 0z" fill="#281912"/></g>
+  </g></g>
+<polygon points="614.4,191.8 668.4,218.8 668.4,227.8 614.4,200.8" fill="#6d513c"/><polygon points="670.6,217.7 668.4,218.8 668.4,227.8 670.6,226.7" fill="#5a422f"/><polygon points="616.6,190.7 670.6,217.7 668.4,218.8 614.4,191.8" fill="#6d513c"/><polygon points="583.4,203.7 587,205.5 587,219.5 583.4,217.7" fill="#6d513c"/><polygon points="616.6,190.7 587,205.5 587,219.5 616.6,204.7" fill="#5a422f"/><polygon points="613,188.9 616.6,190.7 587,205.5 583.4,203.7" fill="#6d513c"/><polygon points="641,232.5 644.6,234.3 644.6,248.3 641,246.5" fill="#6d513c"/><polygon points="674.2,219.5 644.6,234.3 644.6,248.3 674.2,233.5" fill="#5a422f"/><polygon points="670.6,217.7 674.2,219.5 644.6,234.3 641,232.5" fill="#6d513c"/><polygon points="582,200.4 643.2,231 643.2,235 582,204.4" fill="#6d513c"/><polygon points="675.6,214.8 643.2,231 643.2,235 675.6,218.8" fill="#5a422f"/><polygon points="614.4,184.2 675.6,214.8 643.2,231 582,200.4" fill="#ac835f"/><polygon points="628.8,198.2 636,201.8 636,205.8 628.8,202.2" fill="#1b2025"/><polygon points="642.5,198.6 636,201.8 636,205.8 642.5,202.6" fill="#010203"/><polygon points="635.3,195 642.5,198.6 636,201.8 628.8,198.2" fill="#1b2025"/><polygon points="616.2,164.3 659.4,185.9 659.4,209.9 616.2,188.3" fill="#141b23"/><polygon points="663,184.1 659.4,185.9 659.4,209.9 663,208.1" fill="#010203"/><polygon points="619.8,162.5 663,184.1 659.4,185.9 616.2,164.3" fill="#1b2025"/><polygon points="602.5,204.3 631.3,218.7 631.3,220.7 602.5,206.3" fill="#141b23"/><polygon points="641.4,213.7 631.3,218.7 631.3,220.7 641.4,215.7" fill="#010203"/><polygon points="612.6,199.3 641.4,213.7 631.3,218.7 602.5,204.3" fill="#485159"/><g transform="matrix(1 0.5 0 1 617.6 167.4)"><rect width="39.6" height="20" fill="#275860"/><rect class="bar" x="5" y="9" width="2.1" height="8" rx="1" style="animation-delay:0s"/><rect class="bar" x="10.1" y="4" width="2.1" height="13" rx="1" style="animation-delay:0.3s"/><rect class="bar" x="15.2" y="-1" width="2.1" height="18" rx="1" style="animation-delay:0.7s"/><rect class="bar" x="20.4" y="7" width="2.1" height="10" rx="1" style="animation-delay:1s"/><rect class="bar" x="25.5" y="2" width="2.1" height="15" rx="1" style="animation-delay:1.4s"/><rect x="0" y="0" width="39.6" height="20" fill="none" stroke="#141b23" stroke-width="1.5"/></g>
+<polygon points="585.2,230.5 601.1,238.4 601.1,247.4 585.2,239.5" fill="#141b23"/><polygon points="616.9,230.5 601.1,238.4 601.1,247.4 616.9,239.5" fill="#010203"/><polygon points="601.1,222.5 616.9,230.5 601.1,238.4 585.2,230.5" fill="#2b343d"/>
+<g>
+    <ellipse cx="601.1" cy="239.5" rx="9" ry="4.5" fill="#010203" opacity=".45"/>
+    <rect x="595.1" y="211.5" width="12" height="19" rx="6" fill="#728b73"/>
+    <g class="bob" style="animation-delay:1s"><circle cx="601.1" cy="206.5" r="5.6" fill="#d1a383"/><path d="M595.5 205.5a5.6 5.6 0 0 1 11.2 0z" fill="#281912"/></g>
+  </g>
+<polygon points="700.8,235 754.8,262 754.8,271 700.8,244" fill="#6d513c"/><polygon points="757,260.9 754.8,262 754.8,271 757,269.9" fill="#5a422f"/><polygon points="703,233.9 757,260.9 754.8,262 700.8,235" fill="#6d513c"/><polygon points="669.8,246.9 673.4,248.7 673.4,262.7 669.8,260.9" fill="#6d513c"/><polygon points="703,233.9 673.4,248.7 673.4,262.7 703,247.9" fill="#5a422f"/><polygon points="699.4,232.1 703,233.9 673.4,248.7 669.8,246.9" fill="#6d513c"/><polygon points="727.4,275.7 731,277.5 731,291.5 727.4,289.7" fill="#6d513c"/><polygon points="760.6,262.7 731,277.5 731,291.5 760.6,276.7" fill="#5a422f"/><polygon points="757,260.9 760.6,262.7 731,277.5 727.4,275.7" fill="#6d513c"/><polygon points="668.4,243.6 729.6,274.2 729.6,278.2 668.4,247.6" fill="#6d513c"/><polygon points="762,258 729.6,274.2 729.6,278.2 762,262" fill="#5a422f"/><polygon points="700.8,227.4 762,258 729.6,274.2 668.4,243.6" fill="#ac835f"/><polygon points="715.2,241.4 722.4,245 722.4,249 715.2,245.4" fill="#1b2025"/><polygon points="728.9,241.8 722.4,245 722.4,249 728.9,245.8" fill="#010203"/><polygon points="721.7,238.2 728.9,241.8 722.4,245 715.2,241.4" fill="#1b2025"/><polygon points="702.6,207.5 745.8,229.1 745.8,253.1 702.6,231.5" fill="#141b23"/><polygon points="749.4,227.3 745.8,229.1 745.8,253.1 749.4,251.3" fill="#010203"/><polygon points="706.2,205.7 749.4,227.3 745.8,229.1 702.6,207.5" fill="#1b2025"/><polygon points="688.9,247.5 717.7,261.9 717.7,263.9 688.9,249.5" fill="#141b23"/><polygon points="727.8,256.9 717.7,261.9 717.7,263.9 727.8,258.9" fill="#010203"/><polygon points="699,242.5 727.8,256.9 717.7,261.9 688.9,247.5" fill="#485159"/><g transform="matrix(1 0.5 0 1 704 210.6)"><rect width="39.6" height="20" fill="#275860"/><rect class="bar" x="5" y="5" width="2.1" height="12" rx="1" style="animation-delay:0s"/><rect class="bar" x="10.1" y="-1" width="2.1" height="18" rx="1" style="animation-delay:0.3s"/><rect class="bar" x="15.2" y="3" width="2.1" height="14" rx="1" style="animation-delay:0.7s"/><rect class="bar" x="20.4" y="8" width="2.1" height="9" rx="1" style="animation-delay:1s"/><rect class="bar" x="25.5" y="0" width="2.1" height="17" rx="1" style="animation-delay:1.4s"/><rect x="0" y="0" width="39.6" height="20" fill="none" stroke="#141b23" stroke-width="1.5"/></g>
+<polygon points="671.6,273.7 687.5,281.6 687.5,290.6 671.6,282.7" fill="#141b23"/><polygon points="703.3,273.7 687.5,281.6 687.5,290.6 703.3,282.7" fill="#010203"/><polygon points="687.5,265.7 703.3,273.7 687.5,281.6 671.6,273.7" fill="#2b343d"/>
+<g>
+    <ellipse cx="687.5" cy="282.7" rx="9" ry="4.5" fill="#010203" opacity=".45"/>
+    <rect x="681.5" y="254.7" width="12" height="19" rx="6" fill="#558198"/>
+    <g class="bob" style="animation-delay:0.8s"><circle cx="687.5" cy="249.7" r="5.6" fill="#d1a383"/><path d="M681.9 248.7a5.6 5.6 0 0 1 11.2 0z" fill="#281912"/></g>
+  </g>
+<g class="walk2"><g>
+    <ellipse cx="709.8" cy="312.9" rx="9" ry="4.5" fill="#010203" opacity=".45"/>
+    <rect x="703.8" y="288.9" width="12" height="24" rx="6" fill="#728b73"/>
+    <g class="bob" style="animation-delay:0s"><circle cx="709.8" cy="283.9" r="5.6" fill="#d1a383"/><path d="M704.2 282.9a5.6 5.6 0 0 1 11.2 0z" fill="#281912"/></g>
+  </g></g>
+    <g pointer-events="none">
+  <ellipse class="glow-calm" cx="708" cy="231" rx="190" ry="96" fill="url(#lampCalm)"/>
+  <ellipse class="glow-alert" cx="708" cy="231" rx="190" ry="96" fill="url(#lampAlert)"/>
+</g>
+  </g>
+
+  <!-- Cartões de indicadores -->
+  <g transform="translate(950 84)">
+    <rect width="212" height="78" rx="10" fill="#131519" stroke="#2d3135"/>
+    <text class="mono" x="18" y="27" font-size="12" fill="#7e848a" letter-spacing="1.5">CAIXA</text>
+    <text class="mono cash1" x="18" y="60" font-size="24" font-weight="700" fill="#76c195">R$ 50.000</text>
+    <text class="mono cash2" x="18" y="60" font-size="24" font-weight="700" fill="#76c195">R$ 53.480</text>
+    <text class="mono cash3" x="18" y="60" font-size="24" font-weight="700" fill="#76c195">R$ 57.960</text>
+  </g>
+  <g transform="translate(950 176)">
+    <rect width="212" height="78" rx="10" fill="#131519" stroke="#2d3135"/>
+    <text class="mono" x="18" y="27" font-size="12" fill="#7e848a" letter-spacing="1.5">EXPEDIENTE</text>
+    <g transform="translate(32 52)">
+      <circle r="14" fill="none" stroke="#7e848a" stroke-width="2"/>
+      <g class="hand"><rect x="-1.2" y="-11" width="2.4" height="11" rx="1.2" fill="#e88858"/></g>
+    </g>
+    <text class="mono" x="58" y="58" font-size="17" fill="#eae6de">08:00 → 18:00</text>
+  </g>
+  <g class="toast">
+    <g transform="translate(950 286)">
+      <rect width="212" height="40" rx="20" fill="#131519" stroke="#e88858"/>
+      <circle cx="20" cy="20" r="4" fill="#76c195"/>
+      <text class="mono" x="34" y="25" font-size="14" fill="#eae6de">+R$ 3.480 · 12 un.</text>
+    </g>
+  </g>
+</svg>
