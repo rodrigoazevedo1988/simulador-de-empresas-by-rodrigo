@@ -164,7 +164,7 @@ export function simulatePeriod(input: SimulationInput): PeriodResult {
     variableCosts: sales * unitCostFor(input.company, input.product),
     demand,
     marketDemand: b2b.market + b2c.market,
-    unmet: Math.max(0, demand - sales),
+    unmet: Math.max(0, Math.round(demand) - sales),
     b2b,
     b2c,
   };

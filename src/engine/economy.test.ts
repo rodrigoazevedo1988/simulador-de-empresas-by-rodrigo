@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultCompany } from '@/config/game';
+import { companyFromReal, realCompanyById } from '@/config/realCompanies';
 import { SELIC } from '@/config/economy';
 import { createProduct, projectDay, simulatePeriod } from './economy';
 import { closeMonth, initialLoans } from './finance';
@@ -20,6 +21,14 @@ describe('Motor econômico da Fase 2', () => {
     const result = simulatePeriod({ company, product, reputation: 50, day: 1, fromMinute: 480, toMinute: 540, remainingCapacity: 0 });
     expect(result.sales).toBe(0);
     expect(result.unmet).toBeGreaterThan(0);
+  });
+
+  it('não acumula demanda reprimida fracionária quando a capacidade atende a operação', () => {
+    const scenario = realCompanyById('serasa');
+    expect(scenario).toBeDefined();
+    const realCompany = companyFromReal(scenario!);
+    const product = createProduct(realCompany.sector, realCompany.realCompanyId);
+    expect(projectDay(realCompany, product, scenario!.reputation, 1).unmet).toBe(0);
   });
 
   it('o empréstimo inicial cobra juros pela Selic e amortiza o principal', () => {
