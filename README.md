@@ -1,14 +1,16 @@
-# Welcome to your Lovable project
+# Simulador de Empresas - By Rodrigo
+
+Chame o jogo de Simulador de Empresas - By Rodrigo. Segue o escopo no GDD v2.1 anexado e o plano do MVP anexado. Vamos iniciar o desenvolvimento do MVP seguindo o plano, começando pela Fase 1 (fundação e escritório vivo).
 
 This project was built with [Lovable](https://lovable.dev).
 
 ## Build with Lovable
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+Continue developing this project in the [Lovable editor](https://lovable.dev/projects/0b48e25e-a198-483d-b287-4d33450341b4).
 
 - **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+- **Stay in sync**: every change made in Lovable is committed straight to this repository.
+- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
 
 ## Development
 
@@ -20,10 +22,3 @@ cd <repository-name>
 npm i
 npm run dev
 ```
-
-## Built with
-
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
