@@ -36,6 +36,14 @@ export function branchOpenCost(company: Company, region: Region, mode: Branch["m
   return mode === "aluguel" ? rent * 2 : rent * 60;
 }
 
+/** Fechar uma filial: aluguel tem multa de um mês; imóvel próprio é vendido por metade do valor de compra. */
+export function branchCloseBalance(company: Company, branch: Branch, priceIndex = 1): number {
+  const region = regionById(branch.regionId);
+  if (!region) return 0;
+  const rent = branchRent(company, region, priceIndex);
+  return branch.mode === "aluguel" ? -rent : Math.round(rent * 30);
+}
+
 export function branchCapacity(company: Company, branch: Branch, product: ProductState): number {
   const config = economyFor(company.sector, company.realCompanyId);
   const multiplier = supplierFor(product.supplier).capacityMultiplier;

@@ -25,7 +25,9 @@ export function installAutosave(): () => void {
   const unsubscribe = useGame.subscribe((state, previous) => {
     const started = state.company !== previous.company || state.day < previous.day;
     const dayEnded = state.summary && !previous.summary;
-    if (started || dayEnded) save();
+    const reorganized =
+      previous.insolvency.level === "falencia" && state.insolvency.level !== "falencia";
+    if (started || dayEnded || reorganized) save();
   });
   const onVisibility = () => {
     if (document.visibilityState === "hidden") save();

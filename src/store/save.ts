@@ -8,6 +8,8 @@ import type { Branch } from "@/engine/branches";
 import type { MonthRecord } from "@/engine/cycles";
 import type { ProductState, RegionResult, TodayEconomy } from "@/engine/economy";
 import type { Loan, MonthStatement, MonthTotals } from "@/engine/finance";
+import { emptyGoalState, type GoalState } from "@/engine/goals";
+import { emptyInsolvency, type InsolvencyState } from "@/engine/insolvency";
 import type { MacroState } from "@/engine/macro";
 import { defaultMacro } from "@/engine/macro";
 import type { ActiveCampaign } from "@/engine/marketing";
@@ -18,7 +20,7 @@ import type { Speed } from "@/engine/time";
 import { realCompanyById } from "@/config/realCompanies";
 
 export const SAVE_APP_ID = "simulador-de-empresas";
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export type LogEntry = {
   id: number;
@@ -80,7 +82,17 @@ export type ScheduledItem = {
 
 export type EventRecord = { eventId: string; day: number; choiceId: string };
 
-export type TimelineKind = "marco" | "crise" | "fase" | "conquista" | "filial" | "conselho" | "bot";
+export type TimelineKind =
+  | "marco"
+  | "crise"
+  | "fase"
+  | "conquista"
+  | "filial"
+  | "conselho"
+  | "bot"
+  | "recuperacao"
+  | "falencia"
+  | "meta";
 
 export type TimelineEntry = {
   id: number;
@@ -97,6 +109,7 @@ export type CompanyStats = {
   investments: number;
   crises: number;
   wasNegative: boolean;
+  bankruptcies: number;
 };
 
 export type BoardState = {
@@ -165,6 +178,8 @@ export type GameData = {
   stats: CompanyStats;
   board: BoardState;
   valuationHistory: ValuationPoint[];
+  insolvency: InsolvencyState;
+  goalState: GoalState;
 };
 
 // Cada schema é anotado com o tipo do motor: se um campo novo entrar no estado e não no
@@ -423,7 +438,18 @@ const monthRecordSchema: z.ZodType<MonthRecord> = z.object({
 const timelineSchema = z.object({
   id: z.number(),
   day: z.number(),
-  kind: z.enum(["marco", "crise", "fase", "conquista", "filial", "conselho", "bot"]),
+  kind: z.enum([
+    "marco",
+    "crise",
+    "fase",
+    "conquista",
+    "filial",
+    "conselho",
+    "bot",
+    "recuperacao",
+    "falencia",
+    "meta",
+  ]),
   title: z.string(),
   detail: z.string(),
 });
@@ -435,6 +461,28 @@ const statsSchema: z.ZodType<CompanyStats> = z.object({
   investments: z.number(),
   crises: z.number(),
   wasNegative: z.boolean(),
+  bankruptcies: z.number(),
+});
+
+const insolvencySchema: z.ZodType<InsolvencyState> = z.object({
+  level: z.enum(["estavel", "amarelo", "vermelho", "recuperacao", "falencia"]),
+  negativeDays: z.number(),
+  recoverySince: z.number().nullable(),
+  recoveryDeadline: z.number().nullable(),
+  recoveries: z.number(),
+  bankruptDay: z.number().nullable(),
+  renegotiated: z.boolean(),
+});
+
+const goalStateSchema: z.ZodType<GoalState> = z.object({
+  counters: z.object({
+    leaderMonths: z.number(),
+    marginMonths: z.number(),
+    revenueMonths: z.number(),
+    daysWithoutBankruptcy: z.number(),
+  }),
+  reached: z.array(z.string()),
+  initialAnnualRevenue: z.number(),
 });
 
 const boardSchema: z.ZodType<BoardState> = z.object({
@@ -502,6 +550,8 @@ const gameDataObject = z.object({
   stats: statsSchema,
   board: boardSchema,
   valuationHistory: z.array(valuationSchema),
+  insolvency: insolvencySchema,
+  goalState: goalStateSchema,
 });
 
 export const gameDataSchema: z.ZodType<GameData> = gameDataObject;
@@ -522,7 +572,7 @@ const withRegions = (value: unknown) =>
   value && typeof value === "object" ? { ...(value as object), byRegion: {} } : value;
 
 /** Campos que entraram na versão 3: bots, filiais, fases, ciclos, conquistas e linha do tempo. */
-function phase3Defaults(state: Record<string, unknown>): Record<string, unknown> {
+function version3Defaults(state: Record<string, unknown>): Record<string, unknown> {
   const company = (state["company"] ?? null) as Company | null;
   const team = (state["team"] ?? defaultTeam(company)) as TeamState;
   const history = Array.isArray(state["history"])
@@ -585,9 +635,21 @@ function phase3Defaults(state: Record<string, unknown>): Record<string, unknown>
   };
 }
 
+/** Campos que entraram na versão 4: insolvência e metas de longo prazo. */
+function version4Defaults(state: Record<string, unknown>): Record<string, unknown> {
+  const company = (state["company"] ?? null) as Company | null;
+  const stats = (state["stats"] ?? {}) as Record<string, unknown>;
+  return {
+    insolvency: emptyInsolvency(),
+    goalState: emptyGoalState(realCompanyById(company?.realCompanyId)?.annualRevenue ?? 0),
+    stats: { ...stats, bankruptcies: 0 },
+  };
+}
+
 /**
  * Migra saves de versões anteriores para o formato atual. A versão 1 não tinha equipe,
- * macroeconomia nem eventos; a versão 2 não tinha bots, filiais, fases nem ciclos.
+ * macroeconomia nem eventos; a versão 2 não tinha bots, filiais, fases nem ciclos; a versão 3
+ * não tinha insolvência nem metas.
  */
 export function migrateSave(raw: unknown): unknown {
   if (!raw || typeof raw !== "object") return raw;
@@ -625,12 +687,15 @@ export function migrateSave(raw: unknown): unknown {
       alertMonth: 0,
     };
   }
-  state = {
-    ...state,
-    today: withRegions(state["today"]),
-    lastDay: withRegions(state["lastDay"]),
-    history: Array.isArray(state["history"]) ? state["history"].map(withRegions) : [],
-    ...phase3Defaults(state),
-  };
+  if (save.version < 3) {
+    state = {
+      ...state,
+      today: withRegions(state["today"]),
+      lastDay: withRegions(state["lastDay"]),
+      history: Array.isArray(state["history"]) ? state["history"].map(withRegions) : [],
+      ...version3Defaults(state),
+    };
+  }
+  if (save.version < 4) state = { ...state, ...version4Defaults(state) };
   return { ...save, version: SAVE_VERSION, state };
 }

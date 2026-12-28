@@ -44,11 +44,11 @@
 - [x] Conquistas, linha do tempo e valuation ao vivo.
 - [x] Cidade escolhida no mapa e visual distinto entre Varejo e Indústria.
 
-## Onda 3 — Fase 5: falência, vitória e polimento
-- [ ] Alerta amarelo → alerta vermelho → recuperação judicial → falência → autópsia.
-- [ ] Condições de vitória ligadas ao objetivo escolhido.
-- [ ] Paleta de comandos (Ctrl+K), tooltips ricos e som opcional.
-- [ ] Balanceamento de um ano validado por teste (4 setores × 3 dificuldades + 10 cenários).
+## Onda 3 — Fase 5: falência, metas de longo prazo e polimento — concluída
+- [x] Alerta amarelo → alerta vermelho → recuperação judicial → falência → autópsia.
+- [x] Metas de longo prazo ligadas ao objetivo escolhido, sem fim de jogo (sandbox).
+- [x] Paleta de comandos (Ctrl+K), tooltips ricos e som opcional.
+- [x] Balanceamento de um ano validado por teste (4 setores × 3 dificuldades + 10 cenários).
 
 ## Fora do MVP
 - Contas, saves na nuvem e multiplayer online (v2/v3).

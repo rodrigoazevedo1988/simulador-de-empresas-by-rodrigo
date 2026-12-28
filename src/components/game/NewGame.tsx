@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/compone
 import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
 import { defaultCompany, sectors, cities, funding, money, type Company } from '@/config/game';
+import { goals } from '@/config/goals';
 import { compactMoney, companyFromReal, realCompanies, realCompanyById, type RealCompany } from '@/config/realCompanies';
 import { useGame } from '@/store/game';
 import { readAutosave } from '@/store/persistence';
@@ -14,12 +15,6 @@ const customSteps = ['Identidade', 'Setor', 'Cidade', 'Capital', 'Dificuldade', 
 const realSteps = ['Companhia', 'Cenário', 'Dificuldade', 'Objetivo'];
 const customIcons = [Fingerprint, Building2, MapPin, Wallet, SlidersHorizontal, Flag];
 const realIcons = [Building2, BarChart3, SlidersHorizontal, Flag];
-const goals = [
-  ['Crescimento de escala', 'Da garagem a uma grande empresa.'],
-  ['Sobrevivência', 'Resista e transforme crises em oportunidades.'],
-  ['Domínio de mercado', 'Conquiste seu lugar entre os concorrentes.'],
-  ['Otimização e eficiência', 'Faça mais com cada recurso.'],
-];
 // Posição aproximada de cada cidade no mapa do Brasil e lado do rótulo.
 type CityPin = { x: number; y: number; label: { dx: number; dy: number; anchor: 'start' | 'end' | 'middle' } };
 const cityPositions: Record<string, CityPin> = {
@@ -67,11 +62,12 @@ export function NewGame({ open, onClose, onStart }: { open: boolean; onClose: ()
     <div className="rule-row"><label htmlFor="auto-pause">Pausa automática em crises</label><Switch id="auto-pause" checked={company.autoPause} onCheckedChange={(value) => update({ autoPause: value })}/></div>
     <div className="rule-row"><label htmlFor="macro">Macroeconomia dinâmica</label><Switch id="macro" checked={company.macro} onCheckedChange={(value) => update({ macro: value })}/></div>
     <div className="rule-row"><label htmlFor="failure">Falência permanente</label><Switch id="failure" checked={company.permanentFailure} onCheckedChange={(value) => update({ permanentFailure: value })}/></div>
-    <p className="fineprint">Preferências da campanha. Os sistemas de crises e falência entram nas próximas fases.</p>
+    <p className="fineprint">Preferências da campanha: pausa automática em crises, macroeconomia dinâmica e falência permanente. Com a falência permanente ligada, a falência encerra a partida; desligada, a empresa é reorganizada e o jogo continua.</p>
   </>;
 
   const goalBody = <>
-    <div className="choice-grid">{goals.map(([goal, detail]) => <button key={goal} className={`choice-card ${company.goal === goal ? 'selected' : ''}`} aria-pressed={company.goal === goal} onClick={() => update({ goal: goal ?? '' })}><Flag size={21}/><strong>{goal}</strong><span>{detail}</span></button>)}</div>
+    <div className="choice-grid">{goals.map((goal) => <button key={goal.name} className={`choice-card ${company.goal === goal.name ? 'selected' : ''}`} aria-pressed={company.goal === goal.name} onClick={() => update({ goal: goal.name })}><Flag size={21}/><strong>{goal.name}</strong><span>{goal.detail}</span></button>)}</div>
+    <p className="fineprint">O objetivo define as metas de longo prazo, que ficam na janela História. O jogo não termina.</p>
     <div className="company-preview"><span style={{ color: company.color }}>{company.symbol}</span><div><strong>{company.name}</strong><small>{company.city} · {company.difficulty} · {mode === 'real' ? `${compactMoney(selectedReal.annualRevenue)}/ano` : money(funding[company.funding]?.amount ?? 50000)}</small></div></div>
     {autosave?.state.company && <p className="fineprint">A partida salva de {autosave.state.company.name} (dia {autosave.state.day}) será substituída no autosave. Guarde-a em um slot em “Carregar partida” antes, se quiser mantê-la.</p>}
   </>;

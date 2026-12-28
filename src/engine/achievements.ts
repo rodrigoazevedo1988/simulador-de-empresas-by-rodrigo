@@ -21,6 +21,10 @@ export type AchievementContext = {
   investments: number;
   crises: number;
   wasNegative: boolean;
+  /** Recuperações judiciais concluídas com sucesso. */
+  recoveries: number;
+  /** Metas de longo prazo já alcançadas. */
+  goalsReached: number;
 };
 
 export type Achievement = {
@@ -162,6 +166,18 @@ export const achievements: Achievement[] = [
     name: "Sem dívidas",
     description: "Quitou todos os empréstimos.",
     test: (c) => c.loans === 0 && c.day > 30,
+  },
+  {
+    id: "recuperacao",
+    name: "Recuperação judicial superada",
+    description: "Voltou ao azul dentro do prazo da recuperação.",
+    test: (c) => c.recoveries >= 1,
+  },
+  {
+    id: "meta",
+    name: "Meta alcançada",
+    description: "Cumpriu uma meta de longo prazo do objetivo.",
+    test: (c) => c.goalsReached >= 1,
   },
 ];
 

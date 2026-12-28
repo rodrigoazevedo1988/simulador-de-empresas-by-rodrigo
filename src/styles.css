@@ -234,3 +234,55 @@
 .city-pin.selected circle{fill:var(--primary)}
 .city-pin.selected text{fill:var(--foreground)}
 @media(max-width:900px){.ranking-row{grid-template-areas:"place symbol name share"}.ranking-stats{display:none}.market-profiles,.history-layout,.achievement-grid{grid-template-columns:1fr}}
+
+/* Fase 5: insolvência, metas de longo prazo, paleta de comandos, tooltips e som */
+.recovery-banner{display:flex;align-items:center;gap:12px;margin:0 0 14px;padding:10px 14px;border:1px solid color-mix(in oklch,var(--destructive) 45%,var(--border));border-radius:8px;background:color-mix(in oklch,var(--destructive) 9%,transparent);color:var(--foreground)}
+.recovery-banner svg{color:var(--destructive);flex:none}
+.recovery-banner>div:nth-child(2){display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.recovery-banner strong{font-size:11px}
+.recovery-banner span{font-size:10px;color:var(--muted-foreground)}
+.recovery-banner .progress-track{width:140px;flex:none}
+.recovery-plan{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--border);border-radius:8px;background:var(--background)}
+.recovery-plan ul{margin:0;padding-left:16px;display:flex;flex-direction:column;gap:5px;font-size:11px;line-height:1.5;color:var(--muted-foreground)}
+.recovery-plan b{color:var(--foreground)}
+.recovery-plan small{font-size:9px;color:var(--muted-foreground)}
+.autopsy-dialog{max-width:560px!important}
+.autopsy-block{display:flex;flex-direction:column;gap:6px}
+.autopsy-block>strong{font-size:10px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted-foreground)}
+.autopsy-cause{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-left:2px solid var(--destructive);background:var(--background);border-radius:0 6px 6px 0}
+.autopsy-cause b{font-size:11px}
+.autopsy-cause span{font-size:10px;color:var(--muted-foreground);line-height:1.5}
+.autopsy-block ul{margin:0;padding-left:16px;font-size:11px;line-height:1.6;color:var(--muted-foreground)}
+.autopsy-actions{display:flex;justify-content:flex-end;gap:10px}
+.recovery-note{display:flex;align-items:center;gap:10px;margin:10px 0;padding:10px 12px;border:1px solid color-mix(in oklch,var(--destructive) 40%,var(--border));border-radius:7px;background:color-mix(in oklch,var(--destructive) 7%,transparent)}
+.recovery-note svg{color:var(--destructive);flex:none}
+.recovery-note>div{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.recovery-note strong{font-size:10px}
+.recovery-note span{font-size:9px;color:var(--muted-foreground);line-height:1.5}
+.goal-panel{margin-bottom:10px}
+.goal-panel h3{display:flex;align-items:center;gap:7px}
+.goal-panel h3 svg{color:var(--primary)}
+.goal-targets{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.goal-target{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--border);border-radius:7px;background:var(--background)}
+.goal-target.done{border-color:color-mix(in oklch,var(--positive) 50%,var(--border))}
+.goal-target-head{display:flex;align-items:flex-start;gap:7px}
+.goal-target-head strong{font-size:11px;line-height:1.4}
+.goal-check{width:16px;height:16px;flex:none;display:grid;place-items:center;border:1px solid var(--border);border-radius:50%;color:var(--positive)}
+.goal-target.done .goal-check{border-color:var(--positive)}
+.goal-target small{font-size:9px;color:var(--muted-foreground)}
+.timeline-recuperacao,.timeline-falencia{border-left-color:var(--destructive)}
+.timeline-meta{border-left-color:var(--primary)}
+.rich-tooltip{display:flex;flex-direction:column;gap:4px;max-width:260px;padding:10px 12px!important;background:var(--card)!important;color:var(--foreground)!important;border:1px solid var(--border);border-radius:8px!important;box-shadow:0 12px 30px rgba(0,0,0,.45)}
+.rich-tooltip strong{font-size:11px}
+.rich-tooltip b{font:12px var(--font-mono);color:var(--primary)}
+.rich-tooltip span{font-size:10px;line-height:1.5;color:var(--muted-foreground)}
+.rich-tooltip small{font-size:9px;color:var(--muted-foreground)}
+.palette-hint{margin-left:auto;font-size:9px;color:var(--muted-foreground)}
+
+/* Fase 5: rodapé fixo no Novo jogo, etapa Cidade mais compacta e ranking com mais espaço em tela estreita */
+.wizard-dialog{display:flex!important;flex-direction:column;max-height:calc(100svh - 32px)}
+.wizard-body{flex:1 1 auto;min-height:min(327px,36svh);overflow-y:auto}
+.wizard-footer{flex:none}
+.brazil-map{max-height:190px}
+.brazil-map+.choice-grid .choice-card{padding:12px 14px;gap:5px}
+@media(max-width:900px){.ranking-row{grid-template-columns:20px 26px minmax(0,1fr) 86px;gap:4px 7px}}

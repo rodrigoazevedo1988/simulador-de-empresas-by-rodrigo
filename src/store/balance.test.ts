@@ -1,9 +1,11 @@
-// Invariantes de balanceamento: um ano inteiro nos quatro setores, sem depender de números exatos.
-// A sonda de ajuste fica fora da suíte; aqui só entram as regras que o jogo precisa respeitar.
+// Invariantes de balanceamento: um ano inteiro nos quatro setores e nos dez cenários reais, sem
+// depender de números exatos. A sonda de ajuste fica fora da suíte; aqui só entram as regras que
+// o jogo precisa respeitar.
 
 import { describe, expect, it } from "vitest";
 import { defaultCompany, type Company } from "@/config/game";
 import { eventById } from "@/config/events";
+import { companyFromReal, realCompanies } from "@/config/realCompanies";
 import { capacityUpgradeCost, qualityUpgradeCost } from "@/engine/economy";
 import { monthlyRevenue } from "@/engine/events";
 import { reputationTarget } from "@/engine/marketing";
@@ -11,6 +13,7 @@ import { staffingFor } from "@/engine/people";
 import { useGame } from "./game";
 
 const SECTORS = ["tech", "retail", "food", "industry"];
+const DIFFICULTIES = ["Arcade", "Carreira", "Hardcore"];
 
 /** Um jogador atento: responde eventos, investe com folga de caixa e segura a reputação. */
 function activeDay() {
@@ -64,17 +67,25 @@ function playYear(company: Company, policy: "passive" | "active") {
     end.product.quality,
     end.lastDay?.revenue ?? 0,
   ];
-  return { startCash, cash: end.cash, finite: numbers.every(Number.isFinite) };
+  return {
+    startCash,
+    cash: end.cash,
+    finite: numbers.every(Number.isFinite),
+    bankrupt: end.insolvency.level === "falencia",
+    day: end.day,
+  };
 }
 
+/** Falência permanente: a partida congela na falência, como no jogo de verdade. */
 const company = (sector: string, difficulty: string): Company => ({
   ...defaultCompany,
   name: `E ${sector}`,
   sector,
   difficulty,
+  permanentFailure: true,
 });
 
-describe("Balanceamento de um ano", () => {
+describe("Balanceamento de um ano: empresa fundada", () => {
   it.each(SECTORS)(
     "Carreira: jogar passivamente não multiplica o caixa (%s)",
     (sector) => {
@@ -90,6 +101,7 @@ describe("Balanceamento de um ano", () => {
     (sector) => {
       const result = playYear(company(sector, "Hardcore"), "passive");
       expect(result.finite).toBe(true);
+      expect(result.bankrupt).toBe(true);
       expect(result.cash).toBeLessThan(0);
     },
     120000,
@@ -100,17 +112,61 @@ describe("Balanceamento de um ano", () => {
     (sector) => {
       const result = playYear(company(sector, "Arcade"), "passive");
       expect(result.finite).toBe(true);
+      expect(result.bankrupt).toBe(false);
       expect(result.cash).toBeGreaterThan(result.startCash * 0.8);
     },
     120000,
   );
 
   it.each(SECTORS)(
-    "Carreira: conduzir com cuidado faz o caixa crescer (%s)",
+    "Carreira: conduzir com cuidado faz o caixa crescer sem falir (%s)",
     (sector) => {
       const result = playYear(company(sector, "Carreira"), "active");
       expect(result.finite).toBe(true);
+      expect(result.bankrupt).toBe(false);
       expect(result.cash).toBeGreaterThan(result.startCash * 3);
+    },
+    120000,
+  );
+
+  it.each(SECTORS)(
+    "Hardcore: conduzir com cuidado atravessa o ano sem falir (%s)",
+    (sector) => {
+      const result = playYear(company(sector, "Hardcore"), "active");
+      expect(result.finite).toBe(true);
+      expect(result.bankrupt).toBe(false);
+      expect(result.day).toBe(360);
+    },
+    120000,
+  );
+
+  it.each(SECTORS)(
+    "Arcade: conduzir com cuidado cresce mais que o passivo (%s)",
+    (sector) => {
+      const passive = playYear(company(sector, "Arcade"), "passive");
+      const active = playYear(company(sector, "Arcade"), "active");
+      expect(active.bankrupt).toBe(false);
+      expect(active.cash).toBeGreaterThan(passive.cash * 1.5);
+    },
+    120000,
+  );
+});
+
+describe("Balanceamento de um ano: cenários reais", () => {
+  const cases = realCompanies.flatMap((scenario) =>
+    DIFFICULTIES.map((difficulty) => ({ scenario, difficulty })),
+  );
+
+  it.each(cases)(
+    "$scenario.id em $difficulty: um ano ativo sem falir e com caixa maior que o inicial",
+    ({ scenario, difficulty }) => {
+      const result = playYear(
+        { ...companyFromReal(scenario), difficulty, permanentFailure: true },
+        "active",
+      );
+      expect(result.finite).toBe(true);
+      expect(result.bankrupt).toBe(false);
+      expect(result.cash).toBeGreaterThan(result.startCash);
     },
     120000,
   );

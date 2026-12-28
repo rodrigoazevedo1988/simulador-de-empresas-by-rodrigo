@@ -6,6 +6,7 @@ import { compactMoney } from "@/config/realCompanies";
 import { headquartersRegion, regionById, regionsOfCity } from "@/config/regions";
 import {
   branchCapacity,
+  branchCloseBalance,
   branchOpenCost,
   branchRent,
   branchUpgradeCost,
@@ -15,6 +16,7 @@ import { canOpenBranches, phaseInfo } from "@/engine/phases";
 import type { GameState } from "@/store/game";
 import { Metric, WindowFrame } from "./WindowFrame";
 import { cash, quantity } from "./format";
+import { RichTooltip } from "./RichTooltip";
 
 const factor = (value: number) => `${value.toFixed(2).replace(".", ",")}x`;
 
@@ -74,20 +76,34 @@ export function MapWindow({ state, company }: { state: GameState; company: Compa
                 ? "heat-mid"
                 : "heat-low";
           return (
-            <button
+            <RichTooltip
               key={item.id}
-              className={`region-pin ${tone} ${selectedId === item.id ? "selected" : ""}`}
-              style={{ left: `${item.x}%`, top: `${item.y}%` }}
-              aria-label={`Região ${item.name}`}
-              onClick={() => setSelectedId(item.id)}
+              side="top"
+              title={item.name}
+              value={`Demanda ${factor(item.demand)} · Concorrência ${factor(item.competition)}`}
+              description={
+                item.id === hq.id
+                  ? "Sede da empresa."
+                  : isServed
+                    ? "Filial em operação."
+                    : "Sem operação: abra uma filial para atender esta região."
+              }
+              hint={count > 0 ? `${count} concorrente${count > 1 ? "s" : ""} na região` : undefined}
             >
-              <span className="region-dot" />
-              <strong>{item.name}</strong>
-              <small>
-                {item.id === hq.id ? "sede" : isServed ? "filial" : "sem operação"}
-                {count > 0 ? ` · ${count} concorrente${count > 1 ? "s" : ""}` : ""}
-              </small>
-            </button>
+              <button
+                className={`region-pin ${tone} ${selectedId === item.id ? "selected" : ""}`}
+                style={{ left: `${item.x}%`, top: `${item.y}%` }}
+                aria-label={`Região ${item.name}`}
+                onClick={() => setSelectedId(item.id)}
+              >
+                <span className="region-dot" />
+                <strong>{item.name}</strong>
+                <small>
+                  {item.id === hq.id ? "sede" : isServed ? "filial" : "sem operação"}
+                  {count > 0 ? ` · ${count} concorrente${count > 1 ? "s" : ""}` : ""}
+                </small>
+              </button>
+            </RichTooltip>
           );
         })}
       </div>
@@ -140,6 +156,14 @@ export function MapWindow({ state, company }: { state: GameState; company: Compa
               </button>
             )}
             {branch && <small>Capacidade da filial: {quantity(capacity)} por dia</small>}
+            {branch && (
+              <button className="quiet-button" onClick={() => state.closeBranch(branch.id)}>
+                Fechar filial ·{" "}
+                {branch.mode === "compra"
+                  ? `venda de ${cash(branchCloseBalance(company, branch, state.macro.index), compactMoney)}`
+                  : `multa de ${cash(-branchCloseBalance(company, branch, state.macro.index), compactMoney)}`}
+              </button>
+            )}
           </div>
         ) : canOpen ? (
           <div className="region-actions">

@@ -40,10 +40,12 @@ bun run dev      # http://localhost:8080
 8. **Marketing** - inicie campanhas pagas (redes, influenciadores, eventos e TV) para puxar reputação e demanda.
 9. **Mercado** - ranking da região-sede com preço, qualidade e reputação de cada empresa, a sua participação e a cotação da empresa ao vivo.
 10. **Mapa** - explore as 20 regiões, compare demanda e concorrência e, a partir da fase PME, abra filiais (aluguel ou compra) e amplie as existentes.
-11. **História** - acompanhe as 22 conquistas, a linha do tempo da empresa e as estatísticas da jornada.
+11. **História** - acompanhe as metas do objetivo escolhido, as 24 conquistas e a linha do tempo da empresa. O jogo não termina: as metas dão direção.
 12. **Fases e ciclos** - cresça da Garagem à Grande Empresa. Toda semana sai um relatório, todo trimestre há uma Reunião do Conselho e, no fim do ano, uma retrospectiva.
-13. **Resumo do dia** - vendas, gastos, caixa e fatos marcantes. A partida é salva automaticamente ao fim de cada dia.
-14. **Salvar e carregar** - o ícone de pasta abre o autosave, os três slots manuais e a exportação e importação em JSON.
+13. **Caixa no vermelho** - 30 dias seguidos de caixa negativo abrem a recuperação judicial: 60 dias para voltar ao azul, com renegociação de dívidas, fechamento de filiais e corte de custos. Depois vem a falência, com autópsia. Com falência permanente, a partida termina; sem ela, a empresa é reorganizada e o jogo continua.
+14. **Atalhos** - Ctrl+K abre a paleta de comandos, a barra de espaço pausa e o ícone de alto-falante liga os sons.
+15. **Resumo do dia** - vendas, gastos, caixa e fatos marcantes. A partida é salva automaticamente ao fim de cada dia.
+16. **Salvar e carregar** - o ícone de pasta abre o autosave, os três slots manuais e a exportação e importação em JSON.
 
 ## O que já existe
 
@@ -61,13 +63,15 @@ bun run dev      # http://localhost:8080
 - **Regiões e filiais** - 20 regiões (5 por cidade) com demanda, concorrência e presença dos rivais; filiais alugadas ou compradas, ampliáveis, liberadas na fase PME.
 - **Progressão** - quatro fases (Garagem, Startup, PME e Grande Empresa) com metas, cutscene, mudança visual do escritório, capacidade e limite de crédito por fase.
 - **Ciclos** - relatório semanal, Reunião do Conselho trimestral (no Hardcore, duas advertências seguidas demitem o CEO) e retrospectiva anual.
-- **Conquistas e história** - 22 conquistas, linha do tempo dos fatos marcantes e estatísticas da jornada.
+- **Insolvência** - alerta amarelo, alerta vermelho, recuperação judicial (prazo de 60 dias, renegociação de dívidas, fechamento de filiais e crédito novo bloqueado), falência com autópsia e reorganização quando a falência não é permanente.
+- **Conquistas e história** - 24 conquistas, linha do tempo dos fatos marcantes e metas de longo prazo por objetivo, na janela História.
 - **Produto e operações** - preço, P&D de qualidade, ampliação de capacidade, três fornecedores e alerta de demanda reprimida.
 - **Finanças** - caixa em tempo real, projeção do fechamento, histórico de sete dias, DRE mensal e empréstimos. A cotação da empresa (valuation) fica na janela Mercado, com histórico de 30 dias.
 - **Motor econômico** - demanda B2B e B2C por atratividade (qualidade, reputação e preço), sazonalidade de fim de semana, variação intradiária, gargalo de capacidade e participação disputada com os rivais em cada região.
-- **Saves** - autosave ao fim do dia e ao sair da página, três slots manuais, exportar/importar JSON e migração automática das versões anteriores.
+- **Polimento** - paleta de comandos (Ctrl+K), tooltips ricos nos indicadores e no mapa, e som opcional sintetizado com Web Audio (sem arquivos de áudio).
+- **Saves** - autosave ao fim do dia e ao sair da página, três slots manuais, exportar/importar JSON e migração automática das versões anteriores (save na versão 4).
 
-Ainda sem efeito prático: o objetivo escolhido e o interruptor Falência permanente. Eles entram na próxima onda.
+O jogo não tem fim: os objetivos viram metas de longo prazo e, sem falência permanente, a empresa continua depois de uma falência.
 
 ## Arquitetura
 
@@ -78,6 +82,7 @@ src/
   store/        store único da sessão (Zustand) e persistência local
   scenes/       escritório isométrico em SVG
   components/   interface do jogo (computador, wizard, diálogos)
+  audio/        sons sintetizados com Web Audio
   routes/       rotas TanStack Start
 ```
 
@@ -91,9 +96,9 @@ Princípios:
 
 ## Testes
 
-143 testes em 20 arquivos (`bun run test`) cobrem o motor econômico, o calendário, o PRNG, o ciclo diário, os dez cenários reais, a persistência (autosave, slots, migração e importação inválida), o motor de eventos, a equipe, o marketing, os rivais, as filiais, as fases e os ciclos, e a interface do computador e da tela do escritório.
+203 testes em 23 arquivos (`bun run test`) cobrem o motor econômico, o calendário, o PRNG, o ciclo diário, os dez cenários reais, a persistência (autosave, slots, migração e importação inválida), o motor de eventos, a equipe, o marketing, os rivais, as filiais, as fases, os ciclos, a insolvência, as metas de longo prazo e a interface do computador e da tela do escritório.
 
-O balanceamento tem testes próprios: um ano inteiro nos quatro setores verifica que, em Carreira, jogar passivamente não multiplica o caixa; em Hardcore, leva à falência; em Arcade, se sustenta; e que conduzir a empresa com cuidado faz o caixa crescer.
+O balanceamento tem testes próprios: um ano inteiro nos quatro setores e nos dez cenários reais verifica que, em Carreira, jogar passivamente não multiplica o caixa; em Hardcore, leva à falência; em Arcade, se sustenta; que conduzir a empresa com cuidado faz o caixa crescer sem falir; e que nenhum cenário real quebra jogando com atenção.
 
 ## Decisões de design
 
@@ -101,7 +106,10 @@ O balanceamento tem testes próprios: um ano inteiro nos quatro setores verifica
 - **Saves locais** - tudo fica no `localStorage` do navegador, com versão e validação. Não há nuvem nem conta no MVP.
 - **Carregar pausa a partida** - um save aberto no meio do expediente volta pausado, no mesmo minuto.
 - **Eventos com prazo** - todo evento expira em até cinco dias, ou no prazo do próprio evento. Ignorar tem consequência.
-- **Margem apertada** - a empresa começa com margem baixa e os rivais crescem com o tempo. Em Carreira, jogar passivamente estagna; em Hardcore, leva à falência; em Arcade, sustenta.
+- **Margem apertada** - a empresa começa com margem baixa e os rivais crescem com o tempo. Em Carreira, jogar passivamente estagna ou quebra; em Hardcore, leva à falência; em Arcade, sustenta.
+- **Falência com prazo** - 30 dias de caixa negativo abrem a recuperação judicial; 60 dias depois, a falência. Com falência permanente, a partida termina; sem ela, a empresa é reorganizada (dívidas perdoadas, filiais fechadas, equipe reduzida) e o jogo continua.
+- **Sem fim de jogo** - os objetivos viram metas de longo prazo na janela História. Alcançar todas as metas registra a conquista, mas a empresa segue.
+- **Metas relativas nos cenários reais** - na empresa fundada, as metas de receita são absolutas (R$ 1 milhão e R$ 5 milhões por ano); nos cenários reais, são 10% e 25% acima da receita anual inicial.
 - **Cenários reais calibrados** - as despesas operacionais são dimensionadas para que a margem líquida comece em 12%. São parâmetros de simulação, não uma cópia contábil.
 - **Rivais no lugar do índice** - a concorrência deixou de ser um número fixo: cada rival tem estratégia própria de preço, qualidade e marketing, entra e sai do mercado e aparece em notícias.
 - **Fases por metas** - Startup pede faturamento acumulado de R$ 100 mil; PME, 15 pessoas e lucro em três meses seguidos; Grande Empresa, R$ 10 milhões de receita anual. Cada fase tem capacidade e limite de crédito próprios.
@@ -116,7 +124,9 @@ O plano completo está em [roadmap.md](./roadmap.md).
 | 0 | Fundações: saves, calendário, PRNG e store | Concluída |
 | 1 | Fase 3: eventos, equipe, marketing, atmosfera e rebalanceamento | Concluída |
 | 2 | Fase 4: concorrência, mapa e progressão | Concluída |
-| 3 | Fase 5: falência, vitória e polimento | Próxima |
+| 3 | Fase 5: falência, metas de longo prazo e polimento | Concluída |
+
+O desenho da Fase 5 está em [docs/fase-5-design.md](./docs/fase-5-design.md).
 
 Fora do MVP: contas e saves na nuvem, multiplayer online, executivos-carta, M&A, bolsa e IPO, bots com IA, novos setores e expansão internacional.
 
