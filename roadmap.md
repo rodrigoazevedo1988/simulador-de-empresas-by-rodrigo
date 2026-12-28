@@ -6,8 +6,13 @@
 - [x] Relógio, velocidades, pausa e ciclo diário com resumo.
 - [x] Testes do motor e verificação no navegador.
 
+## Fase 2 — concluída
+- [x] Motor de demanda B2B/B2C, capacidade e vendas em tempo real.
+- [x] Computador da mesa com Finanças, Produto, E-mail e log ao vivo.
+- [x] Preço, qualidade, fornecedores, empréstimos e DRE mensal.
+- [x] Resumo diário econômico, testes e verificação no navegador.
+
 ## Próximas fases — fora desta entrega
-- Fase 2: computador e motor econômico.
 - Fase 3: eventos, equipe e marketing.
 - Fase 4: concorrência, mapa e progressão.
 - Fase 5: falência, vitória, saves e polimento.

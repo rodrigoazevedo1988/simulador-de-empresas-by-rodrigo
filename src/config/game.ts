@@ -5,10 +5,10 @@ export const sectors = [
   { id: 'industry', name: 'Indústria', detail: 'Ideias em produção', difficulty: 'Difícil', icon: '⚙', area: 'Oficina de produção' },
 ] as const;
 export const cities = [
-  { name: 'São Paulo', detail: 'Mercado amplo · custo alto', rent: 4200 },
-  { name: 'Campinas', detail: 'Polo de inovação · custo médio', rent: 2600 },
-  { name: 'Curitiba', detail: 'Qualidade de vida · custo médio', rent: 2300 },
-  { name: 'Belo Horizonte', detail: 'Mercado em expansão · custo acessível', rent: 2100 },
+  { name: 'São Paulo', detail: 'Mercado amplo · custo alto', rent: 4200, salary: 4800, market: 1.25, b2b: 1.15, b2c: 1.1 },
+  { name: 'Campinas', detail: 'Polo de inovação · custo médio', rent: 2600, salary: 4000, market: 1, b2b: 1.1, b2c: 1 },
+  { name: 'Curitiba', detail: 'Qualidade de vida · custo médio', rent: 2300, salary: 3900, market: 0.92, b2b: 0.95, b2c: 1.05 },
+  { name: 'Belo Horizonte', detail: 'Mercado em expansão · custo acessível', rent: 2100, salary: 3700, market: 0.98, b2b: 1, b2c: 1.02 },
 ];
 export const funding = [
   { name: 'Economias próprias', amount: 50000, detail: '100% sua empresa. Sem dívidas.', debt: 0, equity: 100 },
