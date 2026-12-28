@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Check, Building2, MapPin, Wallet, SlidersHorizontal, Flag, Fingerprint } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -14,6 +14,7 @@ export function NewGame({ open, onClose, onStart }: { open: boolean; onClose: ()
   const update = (patch: Partial<Company>) => setCompany((c) => ({ ...c, ...patch }));
   const Icon = icons[step] ?? Fingerprint;
   const start = useGame((s) => s.start);
+  useEffect(() => { if (open) { setStep(0); setCompany({ ...defaultCompany }); } }, [open]);
   return <Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}><DialogContent className="wizard-dialog">
     <div className="eyebrow">SEU PRIMEIRO CAPÍTULO</div><DialogTitle className="wizard-title">Uma grande empresa começa com você.</DialogTitle><DialogDescription>Defina as bases do seu negócio. Cada escolha conta.</DialogDescription>
     <div className="wizard-steps">{steps.map((label, i) => <div key={label} className={i === step ? 'current' : i < step ? 'complete' : ''}><span>{i < step ? <Check size={12}/> : i + 1}</span><small>{label}</small></div>)}</div>
