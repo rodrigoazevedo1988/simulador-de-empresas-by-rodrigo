@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Game architecture
+- Use TanStack Start routes with React/TypeScript; the supplied plan's stack maps to the supported scaffold.
+- Keep pure simulation in src/engine, balancing in src/config and the single Zustand session store in src/store, so the engine can move to an authoritative server later.
+- Render the living office with layered isometric SVG/CSS in src/scenes; use Framer Motion for interface transitions and react-zoom-pan-pinch for spatial navigation.
+- Phase 1 holds the session in memory only; persistence and economic simulation belong to subsequent phases, avoiding unsupported save claims.
