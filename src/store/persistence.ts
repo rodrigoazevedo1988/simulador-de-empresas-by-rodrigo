@@ -2,6 +2,7 @@ import {
   SAVE_APP_ID,
   SAVE_VERSION,
   gameDataKeys,
+  migrateSave,
   saveSchema,
   type GameData,
   type SaveFile,
@@ -39,12 +40,13 @@ export function parseSave(text: string): SaveResult {
   } catch {
     return { ok: false, error: "O arquivo não é um JSON válido." };
   }
-  const parsed = saveSchema.safeParse(raw);
-  if (!parsed.success) return { ok: false, error: "O arquivo não é um save válido deste jogo." };
-  if (parsed.data.version > SAVE_VERSION) {
+  const candidate = raw as { version?: unknown } | null;
+  if (candidate && typeof candidate.version === "number" && candidate.version > SAVE_VERSION) {
     return { ok: false, error: "Este save veio de uma versão mais nova do jogo." };
   }
-  if (parsed.data.version < SAVE_VERSION) {
+  const parsed = saveSchema.safeParse(migrateSave(raw));
+  if (!parsed.success) return { ok: false, error: "O arquivo não é um save válido deste jogo." };
+  if (parsed.data.version !== SAVE_VERSION) {
     return { ok: false, error: "Este save é de uma versão antiga e não pode ser aberto." };
   }
   return { ok: true, save: parsed.data };

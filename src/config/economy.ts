@@ -53,10 +53,10 @@ export const suppliers: Array<{
   { id: 'reliable', name: 'Fornecedor confiável', detail: '+15% no custo · +3 qualidade · +5% capacidade', costMultiplier: 1.15, qualityModifier: 3, capacityMultiplier: 1.05 },
 ];
 
-export const difficultyRules: Record<string, { demandMultiplier: number; costMultiplier: number; taxRate: number; interestSpread: number }> = {
-  Arcade: { demandMultiplier: 1.18, costMultiplier: 0.9, taxRate: 0.06, interestSpread: 0.03 },
-  Carreira: { demandMultiplier: 1, costMultiplier: 1, taxRate: 0.08, interestSpread: 0.04 },
-  Hardcore: { demandMultiplier: 0.9, costMultiplier: 1.12, taxRate: 0.1, interestSpread: 0.055 },
+export const difficultyRules: Record<string, { demandMultiplier: number; costMultiplier: number; taxRate: number; interestSpread: number; reputationDecay: number; eventGap: [number, number]; severity: number; turnover: number }> = {
+  Arcade: { demandMultiplier: 1.18, costMultiplier: 0.9, taxRate: 0.06, interestSpread: 0.03, reputationDecay: 0.05, eventGap: [4, 8], severity: 0.7, turnover: 0.5 },
+  Carreira: { demandMultiplier: 1, costMultiplier: 1, taxRate: 0.08, interestSpread: 0.04, reputationDecay: 0.1, eventGap: [3, 7], severity: 1, turnover: 1 },
+  Hardcore: { demandMultiplier: 0.9, costMultiplier: 1.12, taxRate: 0.1, interestSpread: 0.055, reputationDecay: 0.16, eventGap: [2, 6], severity: 1.3, turnover: 1.5 },
 };
 
 export const teamRoles = [

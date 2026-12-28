@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultCompany } from "@/config/game";
+import { defaultMacro } from "@/engine/macro";
 import { useGame } from "./game";
 import {
   createSave,
@@ -87,7 +88,7 @@ describe("Persistência local", () => {
     });
     expect(parseSave(JSON.stringify({ ...save, app: "outro-jogo" })).ok).toBe(false);
     expect(parseSave(JSON.stringify({ ...save, version: SAVE_VERSION + 1 })).ok).toBe(false);
-    expect(parseSave(JSON.stringify({ ...save, version: SAVE_VERSION - 1 })).ok).toBe(false);
+    expect(parseSave(JSON.stringify({ ...save, version: 0 })).ok).toBe(false);
     expect(parseSave(JSON.stringify({ ...save, state: { ...save.state, cash: "muito" } })).ok).toBe(
       false,
     );
@@ -102,6 +103,52 @@ describe("Persistência local", () => {
         }),
       ).ok,
     ).toBe(false);
+  });
+
+  it("migra um save da versão 1 para o formato atual", () => {
+    const current = createSave(useGame.getState(), 1);
+    const state = current.state;
+    const legacy = {
+      app: SAVE_APP_ID,
+      version: 1,
+      savedAt: 1,
+      state: {
+        company: state.company,
+        day: state.day,
+        minute: state.minute,
+        speed: state.speed,
+        cash: state.cash,
+        summary: state.summary,
+        product: state.product,
+        reputation: state.reputation,
+        morale: state.morale,
+        equity: state.equity,
+        loans: state.loans,
+        today: state.today,
+        month: state.month,
+        history: state.history,
+        lastDay: state.lastDay,
+        lastStatement: state.lastStatement,
+        logs: state.logs,
+        logId: state.logId,
+        emails: state.emails.map(({ eventId: _eventId, category: _category, ...mail }) => mail),
+        mailId: state.mailId,
+        rng: state.rng,
+      },
+    };
+    const result = parseSave(JSON.stringify(legacy));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.save.version).toBe(SAVE_VERSION);
+    expect(result.save.state.team.headcount).toEqual({
+      dev: 1,
+      comercial: 1,
+      operacoes: 1,
+      atendimento: 1,
+    });
+    expect(result.save.state.macro.selic).toBe(defaultMacro.selic);
+    expect(result.save.state.events).toEqual([]);
+    expect(result.save.state.emails[0]?.eventId).toBeNull();
   });
 
   it("rejeita números não finitos", () => {
