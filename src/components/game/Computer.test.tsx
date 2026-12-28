@@ -55,4 +55,23 @@ describe("Computador da mesa", () => {
     expect(useGame.getState().events[0]?.status).toBe("resolvido");
     expect(screen.getByText(/Decisão registrada: Reembolsar integralmente/)).toBeInTheDocument();
   });
+
+  it("equipe: lista pessoas por setor, filtra por busca e seleciona ficha individual", () => {
+    let picked: number | null = null;
+    render(
+      <Computer
+        open
+        onClose={() => {}}
+        onSelectPerson={(id) => {
+          picked = id;
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Abrir Equipe" }));
+    expect(screen.getByText("Pessoas da equipe")).toBeInTheDocument();
+    const search = screen.getByLabelText("Buscar pessoa na equipe");
+    fireEvent.change(search, { target: { value: "Ana" } });
+    fireEvent.click(screen.getByRole("button", { name: /Ana/ }));
+    expect(picked).not.toBeNull();
+  });
 });

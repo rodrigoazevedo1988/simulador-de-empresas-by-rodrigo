@@ -50,6 +50,13 @@
 - [x] Paleta de comandos (Ctrl+K), tooltips ricos e som opcional.
 - [x] Balanceamento de um ano validado por teste (4 setores × 3 dificuldades + 10 cenários).
 
+## Onda 4A, 4B e 4C — Pós-MVP: maquetes por setores e pessoas interativas — concluída
+- [x] Maquetes por porte em SVG isométrico: Garagem, Startup (copa + mesa de reunião), PME (4 salas por setor + recepção + reunião) e Grande Empresa / Cenários Reais (sede de 4 andares navegáveis por clique e teclado 1–4, setas e Esc).
+- [x] Identidade visual por setor (Desenvolvimento, Comercial, Operações com empilhadeira animada e Atendimento), iluminação natural por horário e painel do setor com estado (normal, sobrecarregado, em crise).
+- [x] Fichas individuais determinísticas (até 60 em empresas fundadas + excedente agregado; 4 gestores nomeados em cenários reais) com moral individual, turnover nominal e eventos referenciando pessoas reais.
+- [x] Cartão da pessoa com todas as 5 ações de RH (conversar, salário individual, promover a líder +5%/+30%, transferir com adaptação de 10 dias e demitir) com prévia de custo e efeito.
+- [x] Diretório pesquisável e filtrável na janela Equipe, novas conquistas e save versão 5 com migração automática da versão 4.
+
 ## Fora do MVP
 - Contas, saves na nuvem e multiplayer online (v2/v3).
 - Executivos-carta, M&A, bolsa e IPO (v2).

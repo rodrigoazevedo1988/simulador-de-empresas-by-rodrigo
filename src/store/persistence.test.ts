@@ -187,4 +187,44 @@ describe("Persistência local", () => {
     expect(readSlot(1)).toBeNull();
     expect(listSlots()[0]?.save).toBeNull();
   });
+
+  it("migra um save da versão 4 para a versão 5 gerando pessoas sem alterar o resto do estado", () => {
+    const current = createSave(useGame.getState(), 1_700_000_000_000);
+    const {
+      people: _people,
+      nextPersonId: _nextPersonId,
+      talksToday: _talksToday,
+      talksDay: _talksDay,
+      recentDepartures: _recentDepartures,
+      ...legacyTeam
+    } = current.state.team;
+    const {
+      talks: _talks,
+      promotions: _promotions,
+      transfers: _transfers,
+      ...legacyStats
+    } = current.state.stats;
+
+    const v4Save = {
+      ...current,
+      version: 4,
+      state: {
+        ...current.state,
+        team: legacyTeam,
+        stats: legacyStats,
+      },
+    };
+
+    const result = parseSave(JSON.stringify(v4Save));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.save.version).toBe(5);
+    expect(result.save.state.cash).toBe(current.state.cash);
+    expect(result.save.state.day).toBe(current.state.day);
+    expect(result.save.state.team.headcount).toEqual(current.state.team.headcount);
+    expect(result.save.state.team.people).toHaveLength(4);
+    expect(result.save.state.stats.talks).toBe(0);
+    expect(result.save.state.stats.promotions).toBe(0);
+    expect(result.save.state.stats.transfers).toBe(0);
+  });
 });

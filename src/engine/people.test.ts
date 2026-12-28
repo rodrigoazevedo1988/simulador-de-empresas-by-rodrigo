@@ -1,16 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { defaultCompany } from "@/config/game";
 import { companyFromReal, realCompanies } from "@/config/realCompanies";
+import { MAX_INDIVIDUAL_PEOPLE, MAX_TALKS_PER_DAY } from "@/config/team";
 import { cityFor } from "./economy";
 import {
   addHeadcount,
+  adjustPersonSalary,
   areaSalary,
   defaultTeam,
+  dismissPerson,
   moraleTarget,
   payrollFor,
+  personSalary,
+  promotePersonToLeader,
+  sectorMetricsFor,
   staffingFor,
+  stepPeopleMorale,
   stepTurnover,
+  syncPeopleWithHeadcount,
+  talkToPerson,
   totalPeople,
+  transferPerson,
   turnoverChance,
 } from "./people";
 
@@ -28,15 +38,19 @@ describe("Equipe", () => {
     expect(team.headcount).toEqual({ dev: 1, comercial: 1, operacoes: 1, atendimento: 1 });
     expect(team.unit).toBe(1);
     expect(totalPeople(team)).toBe(4);
+    expect(team.people).toHaveLength(4);
+    expect(new Set(team.people.map((p) => p.area)).size).toBe(4);
   });
 
-  it("mantém a folha dos cenários reais dentro de 1% da calibração original", () => {
+  it("mantém a folha dos cenários reais dentro de 1% da calibração original e cria 4 gestores", () => {
     for (const scenario of realCompanies) {
       const company = companyFromReal(scenario);
       const team = defaultTeam(company);
       const expected = Math.round(scenario.employees * cityFor(company.city).salary * 0.85);
       expect(Math.abs(payrollFor(company, team) - expected) / expected).toBeLessThan(0.01);
       expect(totalPeople(team)).toBeGreaterThan(0);
+      expect(team.people).toHaveLength(4);
+      expect(team.people.every((p) => p.isManager && p.role === "lider")).toBe(true);
     }
   });
 
@@ -104,7 +118,7 @@ describe("Equipe", () => {
     expect(moraleTarget({ team, reputation: 50, utilization: 2 })).toBe(60);
   });
 
-  it("só há risco de saída com moral baixa, e a saída reduz a área", () => {
+  it("só há risco de saída com moral baixa, e a saída nomeada remove a pessoa da área", () => {
     expect(turnoverChance(80)).toBe(0);
     expect(turnoverChance(45)).toBe(0);
     expect(turnoverChance(20)).toBeGreaterThan(0);
@@ -115,11 +129,153 @@ describe("Equipe", () => {
     let rng = 1;
     let left = null;
     for (let i = 0; i < 200 && !left; i += 1) {
-      const step = stepTurnover({ team, morale: 10, multiplier: 1, rng });
+      const step = stepTurnover({ team, morale: 10, multiplier: 1, rng, day: 12 });
       rng = step.rng;
       left = step.left;
-      if (left) expect(step.team.headcount[left]).toBe(team.headcount[left] - 1);
+      if (left) {
+        expect(step.team.headcount[left]).toBe(team.headcount[left] - 1);
+        expect(step.person).not.toBeNull();
+        expect(step.team.recentDepartures[0]?.name).toBe(step.person?.name);
+      }
     }
     expect(left).not.toBeNull();
+  });
+
+  it("respeita o teto de 60 fichas individuais e mantém o excedente agregado por setor", () => {
+    const base = defaultTeam(defaultCompany);
+    const bigHeadcount = {
+      ...base,
+      headcount: { dev: 20, comercial: 20, operacoes: 15, atendimento: 15 },
+    };
+    const synced = syncPeopleWithHeadcount({
+      team: bigHeadcount,
+      day: 10,
+      morale: 75,
+      rng: 99,
+    });
+    expect(totalPeople(synced.team)).toBe(70);
+    expect(synced.team.people).toHaveLength(MAX_INDIVIDUAL_PEOPLE);
+    const metrics = sectorMetricsFor({
+      company: defaultCompany,
+      product,
+      team: synced.team,
+      morale: 75,
+      day: 10,
+    });
+    const totalAggregated =
+      metrics.dev.aggregatedCount +
+      metrics.comercial.aggregatedCount +
+      metrics.operacoes.aggregatedCount +
+      metrics.atendimento.aggregatedCount;
+    expect(totalAggregated).toBe(10);
+  });
+
+  it("executa todas as 5 ações individuais de RH respeitando limites, bônus e custos", () => {
+    const company = { ...defaultCompany, city: "São Paulo" };
+    let team = defaultTeam(company);
+    const ana = team.people[0]!;
+
+    // 1. Conversar: sobe moral, revela motivo, respeita cooldown de 30 dias e limite de 3/dia
+    const talked = talkToPerson(team, ana.id, 1, { utilization: 1.3 });
+    expect(talked.ok).toBe(true);
+    expect(talked.person?.morale).toBeGreaterThan(ana.morale);
+    expect(talked.concern).toBe("carga");
+    team = talked.team;
+    expect(talkToPerson(team, ana.id, 5, { utilization: 1 }).ok).toBe(false);
+
+    // Consome as outras 2 conversas do dia e verifica o teto diário de 3
+    team = talkToPerson(team, team.people[1]!.id, 1, { utilization: 1 }).team;
+    team = talkToPerson(team, team.people[2]!.id, 1, { utilization: 1 }).team;
+    expect(team.talksToday).toBe(MAX_TALKS_PER_DAY);
+    expect(talkToPerson(team, team.people[3]!.id, 1, { utilization: 1 }).ok).toBe(false);
+
+    // 2. Ajustar salário individual (80% a 130%)
+    const baseSal = personSalary(company, team, team.people[0]!);
+    const raised = adjustPersonSalary(team, ana.id, 1, 1);
+    expect(raised.ok).toBe(true);
+    expect(raised.person?.wageLevel).toBe(1.1);
+    expect(personSalary(company, raised.team, raised.person!)).toBeGreaterThan(baseSal);
+    team = raised.team;
+
+    // 3. Promover a líder: limite 1 por área, +5% efeito, +30% salário
+    const beforeReach = staffingFor(product, team, 75, [], 1).reach;
+    const comPerson = team.people.find((p) => p.area === "comercial")!;
+    const beforeComSalary = personSalary(company, team, comPerson);
+    const promoted = promotePersonToLeader(team, comPerson.id, 1);
+    expect(promoted.ok).toBe(true);
+    expect(promoted.person?.role).toBe("lider");
+    expect(personSalary(company, promoted.team, promoted.person!)).toBeCloseTo(
+      beforeComSalary * 1.3,
+      -1,
+    );
+    expect(staffingFor(product, promoted.team, 75, [], 1).reach).toBeCloseTo(beforeReach * 1.05, 4);
+    // Segundo líder na mesma área é bloqueado
+    const hired = syncPeopleWithHeadcount({
+      team: addHeadcount(promoted.team, "comercial", 1),
+      day: 2,
+      morale: 75,
+      rng: 5,
+    }).team;
+    const otherCom = hired.people.find((p) => p.area === "comercial" && p.id !== comPerson.id)!;
+    expect(promotePersonToLeader(hired, otherCom.id, 2).ok).toBe(false);
+    team = hired;
+
+    // 4. Transferir de área: atualiza headcount e aplica queda temporária por 10 dias
+    const opsPerson = team.people.find((p) => p.area === "operacoes")!;
+    const transferred = transferPerson(team, opsPerson.id, "dev", 5);
+    expect(transferred.ok).toBe(true);
+    expect(transferred.team.headcount.operacoes).toBe(team.headcount.operacoes - 1);
+    expect(transferred.team.headcount.dev).toBe(team.headcount.dev + 1);
+    expect(transferred.person?.transferredUntilDay).toBe(15);
+    expect(transferred.person!.productivity).toBeLessThan(opsPerson.productivity);
+    team = transferred.team;
+
+    // 5. Demitir: rescisão de 1 salário mensal, remove ficha e reduz headcount
+    const victim = team.people.find((p) => p.area === "atendimento")!;
+    const expectedSeverance = personSalary(company, team, victim);
+    const dismissed = dismissPerson(team, victim.id, company, 6);
+    expect(dismissed.ok).toBe(true);
+    expect(dismissed.cost).toBe(expectedSeverance);
+    expect(dismissed.team.headcount.atendimento).toBe(team.headcount.atendimento - 1);
+    expect(dismissed.team.people.some((p) => p.id === victim.id)).toBe(false);
+    expect(dismissed.team.recentDepartures[0]?.kind).toBe("demissao");
+  });
+
+  it("evolui moral individual e reflete estado do setor (sobrecarregado e crise)", () => {
+    const team = defaultTeam(defaultCompany);
+    const stepped = stepPeopleMorale({
+      team,
+      morale: 70,
+      reputation: 50,
+      utilization: 1,
+      day: 2,
+      rng: 42,
+    });
+    expect(stepped.team.people).toHaveLength(4);
+    expect(stepped.morale).toBeGreaterThan(0);
+
+    // Operações sobrecarregada quando capacidade > equipe
+    const overloaded = sectorMetricsFor({
+      company: defaultCompany,
+      product: { ...product, capacityLevel: 4 },
+      team: stepped.team,
+      morale: 75,
+      day: 2,
+    });
+    expect(overloaded.operacoes.status).toBe("sobrecarregado");
+
+    // Setor em crise quando moral média < 40
+    const lowMoraleTeam = {
+      ...stepped.team,
+      people: stepped.team.people.map((p) => (p.area === "dev" ? { ...p, morale: 30 } : p)),
+    };
+    const crisis = sectorMetricsFor({
+      company: defaultCompany,
+      product,
+      team: lowMoraleTeam,
+      morale: 70,
+      day: 2,
+    });
+    expect(crisis.dev.status).toBe("crise");
   });
 });

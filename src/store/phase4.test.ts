@@ -155,7 +155,7 @@ describe("Fase 4 no store", () => {
     const parsed = parseSave(serializeSave(useGame.getState()));
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.save.version).toBe(4);
+    expect(parsed.save.version).toBe(5);
     expect(parsed.save.state.bots).toHaveLength(4);
     expect(parsed.save.state.team.headcount.dev).toBe(2);
 
@@ -193,7 +193,7 @@ describe("Fase 4 no store", () => {
     const migrated = parseSave(JSON.stringify(v2));
     expect(migrated.ok).toBe(true);
     if (!migrated.ok) return;
-    expect(migrated.save.version).toBe(4);
+    expect(migrated.save.version).toBe(5);
     expect(migrated.save.state.bots.length).toBeGreaterThan(0);
     expect(migrated.save.state.branches).toEqual([]);
     expect(migrated.save.state.phase).toBe("garagem");

@@ -61,4 +61,34 @@ describe("Tela do escritório", () => {
     fireEvent.click(screen.getByRole("button", { name: /Resolver e pedir desculpas/ }));
     expect(useGame.getState().events[0]?.status).toBe("resolvido");
   });
+
+  it("PME abre painel do setor ao clicar na sala e volta para a visão geral", () => {
+    useGame.setState({ phase: "pme" });
+    render(<Game onHome={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: /Setor Operações:/ }));
+    expect(screen.getByTestId("sector-panel")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Operações" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Voltar para visão geral" }));
+    expect(screen.queryByTestId("sector-panel")).not.toBeInTheDocument();
+  });
+
+  it("Grande Empresa navega entre andares por teclado (1-4 e Esc) e abre cartão de pessoa", () => {
+    useGame.setState({ phase: "grande" });
+    render(<Game onHome={() => {}} />);
+    expect(screen.getByRole("navigation", { name: "Andares da sede" })).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "1" });
+    expect(screen.getByTestId("sector-panel")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Desenvolvimento" })).toBeInTheDocument();
+
+    // Clica na pessoa do setor dentro do painel e executa a conversa com confirmação
+    const devPerson = useGame.getState().team.people.find((p) => p.area === "dev")!;
+    fireEvent.click(screen.getAllByRole("button", { name: new RegExp(devPerson.name) })[0]!);
+    expect(screen.getByTestId("person-card")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Conversar/ }));
+    expect(screen.getByText("Prévia de custo e efeito")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar decisão" }));
+    expect(useGame.getState().stats.talks).toBe(1);
+    expect(useGame.getState().achievements).toContain("primeira-conversa");
+  });
 });

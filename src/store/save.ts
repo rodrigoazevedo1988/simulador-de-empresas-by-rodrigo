@@ -14,13 +14,20 @@ import type { MacroState } from "@/engine/macro";
 import { defaultMacro } from "@/engine/macro";
 import type { ActiveCampaign } from "@/engine/marketing";
 import type { Modifier } from "@/engine/modifiers";
-import { defaultTeam, totalPeople, type TeamState } from "@/engine/people";
+import {
+  defaultTeam,
+  generatePeopleFromHeadcount,
+  totalPeople,
+  type DepartureRecord,
+  type Person,
+  type TeamState,
+} from "@/engine/people";
 import { phaseFor, type PhaseId } from "@/engine/phases";
 import type { Speed } from "@/engine/time";
 import { realCompanyById } from "@/config/realCompanies";
 
 export const SAVE_APP_ID = "simulador-de-empresas";
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export type LogEntry = {
   id: number;
@@ -92,7 +99,8 @@ export type TimelineKind =
   | "bot"
   | "recuperacao"
   | "falencia"
-  | "meta";
+  | "meta"
+  | "equipe";
 
 export type TimelineEntry = {
   id: number;
@@ -110,6 +118,9 @@ export type CompanyStats = {
   crises: number;
   wasNegative: boolean;
   bankruptcies: number;
+  talks: number;
+  promotions: number;
+  transfers: number;
 };
 
 export type BoardState = {
@@ -319,12 +330,43 @@ const headcountSchema = z.object({
   atendimento: z.number(),
 });
 
+const personRoleSchema = z.enum(["junior", "pleno", "senior", "lider"]);
+const personReasonSchema = z.enum(["salario", "carga", "lideranca", "carreira"]);
+
+const personSchema: z.ZodType<Person> = z.object({
+  id: z.number(),
+  name: z.string(),
+  area: areaSchema,
+  role: personRoleSchema,
+  hiredDay: z.number(),
+  morale: z.number(),
+  productivity: z.number(),
+  wageLevel: z.number().nullable(),
+  lastTalkDay: z.number().nullable(),
+  concern: personReasonSchema.nullable(),
+  transferredUntilDay: z.number().nullable(),
+  isManager: z.boolean(),
+});
+
+const departureSchema: z.ZodType<DepartureRecord> = z.object({
+  id: z.number(),
+  day: z.number(),
+  name: z.string(),
+  area: areaSchema,
+  kind: z.enum(["demissao", "pedido"]),
+});
+
 const teamSchema: z.ZodType<TeamState> = z.object({
   headcount: headcountSchema,
   base: headcountSchema,
   unit: z.number(),
   wageLevel: z.number(),
   names: z.array(z.string()),
+  people: z.array(personSchema),
+  nextPersonId: z.number(),
+  talksToday: z.number(),
+  talksDay: z.number(),
+  recentDepartures: z.array(departureSchema),
 });
 
 const macroSchema: z.ZodType<MacroState> = z.object({
@@ -449,6 +491,7 @@ const timelineSchema = z.object({
     "recuperacao",
     "falencia",
     "meta",
+    "equipe",
   ]),
   title: z.string(),
   detail: z.string(),
@@ -462,6 +505,9 @@ const statsSchema: z.ZodType<CompanyStats> = z.object({
   crises: z.number(),
   wasNegative: z.boolean(),
   bankruptcies: z.number(),
+  talks: z.number(),
+  promotions: z.number(),
+  transfers: z.number(),
 });
 
 const insolvencySchema: z.ZodType<InsolvencyState> = z.object({
@@ -646,10 +692,65 @@ function version4Defaults(state: Record<string, unknown>): Record<string, unknow
   };
 }
 
+/** Campos que entraram na versão 5: fichas individuais por setor, conversas e histórico de saídas. */
+function version5Defaults(state: Record<string, unknown>): Record<string, unknown> {
+  const company = (state["company"] ?? null) as Company | null;
+  const rawTeam = (state["team"] ?? defaultTeam(company)) as Partial<TeamState>;
+  const day = typeof state["day"] === "number" ? state["day"] : 1;
+  const morale = typeof state["morale"] === "number" ? state["morale"] : 70;
+  const rng = typeof state["rng"] === "number" ? state["rng"] : 101;
+  const stats = (state["stats"] ?? {}) as Record<string, unknown>;
+
+  const fallback = defaultTeam(company, rng);
+  const headcount = rawTeam.headcount ?? fallback.headcount;
+  const base = rawTeam.base ?? fallback.base;
+  const unit = typeof rawTeam.unit === "number" ? rawTeam.unit : fallback.unit;
+  const wageLevel = typeof rawTeam.wageLevel === "number" ? rawTeam.wageLevel : fallback.wageLevel;
+  const existingNames = Array.isArray(rawTeam.names) ? rawTeam.names : fallback.names;
+
+  const hasPeople = Array.isArray(rawTeam.people) && rawTeam.people.length > 0;
+  const generated = hasPeople
+    ? null
+    : generatePeopleFromHeadcount({
+        headcount,
+        unit,
+        morale,
+        day,
+        rng: rng ^ 0x5f3759df,
+        seedNames: existingNames,
+      });
+
+  const team: TeamState = {
+    headcount,
+    base,
+    unit,
+    wageLevel,
+    names: generated ? (unit > 1 ? existingNames : generated.names) : existingNames,
+    people: generated ? generated.people : (rawTeam.people ?? []),
+    nextPersonId:
+      typeof rawTeam.nextPersonId === "number"
+        ? rawTeam.nextPersonId
+        : (generated?.nextPersonId ?? 1),
+    talksToday: typeof rawTeam.talksToday === "number" ? rawTeam.talksToday : 0,
+    talksDay: typeof rawTeam.talksDay === "number" ? rawTeam.talksDay : day,
+    recentDepartures: Array.isArray(rawTeam.recentDepartures) ? rawTeam.recentDepartures : [],
+  };
+
+  return {
+    team,
+    stats: {
+      ...stats,
+      talks: typeof stats["talks"] === "number" ? stats["talks"] : 0,
+      promotions: typeof stats["promotions"] === "number" ? stats["promotions"] : 0,
+      transfers: typeof stats["transfers"] === "number" ? stats["transfers"] : 0,
+    },
+  };
+}
+
 /**
  * Migra saves de versões anteriores para o formato atual. A versão 1 não tinha equipe,
  * macroeconomia nem eventos; a versão 2 não tinha bots, filiais, fases nem ciclos; a versão 3
- * não tinha insolvência nem metas.
+ * não tinha insolvência nem metas; a versão 4 não tinha fichas individuais por setor.
  */
 export function migrateSave(raw: unknown): unknown {
   if (!raw || typeof raw !== "object") return raw;
@@ -697,5 +798,6 @@ export function migrateSave(raw: unknown): unknown {
     };
   }
   if (save.version < 4) state = { ...state, ...version4Defaults(state) };
+  if (save.version < 5) state = { ...state, ...version5Defaults(state) };
   return { ...save, version: SAVE_VERSION, state };
 }

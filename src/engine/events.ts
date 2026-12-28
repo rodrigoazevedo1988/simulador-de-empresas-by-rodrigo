@@ -20,7 +20,12 @@ import { cityFor, economyFor, qualityFor, rulesFor } from "./economy";
 import { debtFor } from "./finance";
 import { applyMacroChange } from "./macro";
 import { activeCampaigns } from "./marketing";
-import { addHeadcount, totalPeople } from "./people";
+import {
+  addHeadcount,
+  computePersonProductivity,
+  syncPeopleWithHeadcount,
+  totalPeople,
+} from "./people";
 import { rngInt, rngNext } from "./rng";
 import { START, dayOfMonth, monthOf } from "./time";
 import { clamp } from "./util";
@@ -125,8 +130,27 @@ export function applyEffects(state: GameData, effects: Effect[]): GameData {
     if (effect.reputation) {
       next = { ...next, reputation: clamp(next.reputation + scale(effect.reputation), 0, 100) };
     }
-    if (effect.morale)
-      next = { ...next, morale: clamp(next.morale + scale(effect.morale), 0, 100) };
+    if (effect.morale) {
+      const delta = scale(effect.morale);
+      next = {
+        ...next,
+        morale: clamp(next.morale + delta, 0, 100),
+        team: {
+          ...next.team,
+          people: next.team.people.map((person) => {
+            const morale = clamp(person.morale + delta, 0, 100);
+            return {
+              ...person,
+              morale: Math.round(morale * 10) / 10,
+              productivity: computePersonProductivity(
+                { role: person.role, morale, transferredUntilDay: person.transferredUntilDay },
+                next.day,
+              ),
+            };
+          }),
+        },
+      };
+    }
     if (effect.quality) {
       next = {
         ...next,
@@ -143,10 +167,24 @@ export function applyEffects(state: GameData, effects: Effect[]): GameData {
       };
     }
     if (effect.equity) next = { ...next, equity: Math.max(0, next.equity - effect.equity) };
-    if (effect.hire)
-      next = { ...next, team: addHeadcount(next.team, effect.hire.area, effect.hire.count) };
+    if (effect.hire) {
+      const synced = syncPeopleWithHeadcount({
+        team: addHeadcount(next.team, effect.hire.area, effect.hire.count),
+        day: next.day,
+        morale: next.morale,
+        rng: next.rng,
+      });
+      next = { ...next, team: synced.team, rng: synced.rng };
+    }
     if (effect.dismiss) {
-      next = { ...next, team: addHeadcount(next.team, effect.dismiss.area, -effect.dismiss.count) };
+      const synced = syncPeopleWithHeadcount({
+        team: addHeadcount(next.team, effect.dismiss.area, -effect.dismiss.count),
+        day: next.day,
+        morale: next.morale,
+        rng: next.rng,
+        recordDismissal: true,
+      });
+      next = { ...next, team: synced.team, rng: synced.rng };
     }
     if (effect.modifier) {
       const modifier = {
@@ -398,9 +436,14 @@ export function deliverDue(state: GameData): { state: GameData; delivered: Event
         : event.category === "proposta" || event.category === "macro"
           ? "finance"
           : "info";
+    let body = event.body;
+    if (event.category === "equipe" && next.team.people.length > 0) {
+      const target = next.team.people[(instance.id + next.day) % next.team.people.length]!;
+      body = `${event.body} (Pessoa envolvida: ${target.name}, ${areaById(target.area).name}.)`;
+    }
     next = pushMail(
       next,
-      { sender: event.sender, subject: event.title, body: event.body },
+      { sender: event.sender, subject: event.title, body },
       { kind, eventId: instance.id, category: event.category },
     );
     next = pushLog(next, event.category === "crise" ? "warning" : "info", `Evento: ${event.title}`);

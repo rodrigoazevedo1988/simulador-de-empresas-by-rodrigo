@@ -2,7 +2,7 @@
   <img src="./docs/banner.svg" alt="Simulador de Empresas - By Rodrigo: escritório isométrico animado com pessoas trabalhando, monitor de vendas e cartões de caixa e expediente" width="100%">
 </p>
 
-# Simulador de Empresas - By Rodrigo
+# FUNDADOR — Simulação Executiva · By Rodrigo
 
 Jogo de gestão corporativa para navegador. Você funda (ou assume) uma empresa e conduz cada dia de dentro do escritório: o relógio corre, as pessoas chegam, as vendas entram em tempo real e cada decisão mexe no caixa, na equipe e no mercado.
 
@@ -49,27 +49,28 @@ bun run dev      # http://localhost:8080
 
 ## O que já existe
 
-- **Tela inicial e identidade visual** - tema escuro grafite e laranja, números em fonte monoespaçada, botões Novo jogo, Continuar e Carregar partida.
+- **Tela inicial e identidade visual** - estética editorial escura executiva (grafite profundo, ouro fosco e tipografia serifada Fraunces + Manrope + IBM Plex Mono), números tabulares, botões Novo jogo, Continuar e Carregar partida.
 - **Criação de empresa** - wizard de seis etapas com 4 setores, 4 cidades (escolhidas no mapa do Brasil), 3 origens de capital, 3 dificuldades e 4 objetivos.
-- **Cenários reais** - dez empresas públicas com escala própria de receita, equipe, caixa, dívida, capacidade e custos. São parâmetros de simulação, não uma cópia contábil das empresas.
-- **Relógio e ciclo diário** - expediente de 08:00 às 18:00 (1x dura cerca de 2,5 minutos), pausa, três velocidades e resumo do dia.
-- **Escritório vivo** - cena isométrica em SVG com zoom e pan, pessoas animadas, mesa clicável e visual que muda com a fase e com o setor (vitrine no Varejo, máquina na Indústria).
-- **Computador da mesa** - oito janelas (E-mail, Finanças, Produto, Equipe, Marketing, Mercado, Mapa e História), área de trabalho e log ao vivo. E-mail, Finanças, Produto, Equipe, Marketing e Mapa têm interação; Mercado e História são de leitura.
-- **Eventos** - catálogo de 60 eventos (gerais, por setor, macroeconômicos e em cadeia) com gatilho aleatório, sazonal, por condição ou em cadeia; escolhas com prévia de impacto, prazo e consequências atrasadas; notificações flutuantes no escritório.
-- **Equipe** - quatro áreas com efeito próprio na operação (desenvolvimento, comercial, operações e atendimento), contratar e demitir, nível salarial, moral com risco de saída e impacto na capacidade e na demanda.
+- **Cenários reais** - dez empresas públicas com escala própria de receita, equipe, caixa, dívida, capacidade e custos, exibidas na sede de 4 andares com 1 gestor nomeado por setor. São parâmetros de simulação, não uma cópia contábil das empresas.
+- **Relógio e ciclo diário** - expediente de 08:00 às 18:00 (1x dura cerca de 2,5 minutos), pausa, três velocidades, iluminação natural por horário nas janelas e resumo do dia.
+- **Escritório vivo por porte e setores** - maquete isométrica em SVG que escala com a fase: Garagem (sala única), Startup (sala ampliada com copa e mesa de reunião), PME (andar com 4 salas distintas por setor, recepção e sala de reunião) e Grande Empresa / Cenários Reais (sede com 4 andares navegáveis por clique e teclado 1–4, setas e Esc). Cada setor tem mobília própria, indicador de estado (normal, sobrecarregado ou em crise) e painel dedicado.
+- **Pessoas interativas** - fichas individuais determinísticas até 60 pessoas (com excedente agregado por setor) clicáveis na maquete e na janela Equipe, com cartão individual e 5 ações de RH (conversar com diagnóstico, ajustar salário individual, promover a líder de setor com +5% no efeito da área, transferir de área com adaptação de 10 dias e demitir) com prévia de custo e efeito antes de confirmar.
+- **Computador da mesa** - oito janelas (E-mail, Finanças, Produto, Equipe com diretório pesquisável, Marketing, Mercado, Mapa e História), área de trabalho e log ao vivo.
+- **Eventos** - catálogo de 60 eventos (gerais, por setor, macroeconômicos e em cadeia) com gatilho aleatório, sazonal, por condição ou em cadeia; escolhas com prévia de impacto, prazo e consequências atrasadas; eventos de equipe e pedidos de demissão citam pessoas reais da empresa.
+- **Equipe** - quatro áreas com efeito próprio na operação (desenvolvimento, comercial, operações e atendimento), contratar e demitir, nível salarial global e individual, liderança por setor, moral individual alimentando a moral do setor e da empresa e risco de saída nominal.
 - **Marketing** - campanhas pagas e reputação dinâmica (0 a 100), com reflexo no escritório.
-- **Atmosfera reativa** - estados calmo, alerta e crise mudam luzes, borda da tela, ritmo das pessoas e avisos.
+- **Atmosfera reativa** - estados calmo, alerta e crise mudam luzes, borda da tela, ritmo das pessoas, empilhadeira em Operações e avisos.
 - **Concorrência** - de 3 a 5 empresas rivais por partida, com personalidade (Tubarão, Tradicional, Startup Hype, Premium e Oportunista), entrada e saída do mercado, notícias por e-mail e ranking por região.
 - **Regiões e filiais** - 20 regiões (5 por cidade) com demanda, concorrência e presença dos rivais; filiais alugadas ou compradas, ampliáveis, liberadas na fase PME.
-- **Progressão** - quatro fases (Garagem, Startup, PME e Grande Empresa) com metas, cutscene, mudança visual do escritório, capacidade e limite de crédito por fase.
+- **Progressão** - quatro fases (Garagem, Startup, PME e Grande Empresa) com metas, cutscene, mudança automática da maquete, capacidade e limite de crédito por fase.
 - **Ciclos** - relatório semanal, Reunião do Conselho trimestral (no Hardcore, duas advertências seguidas demitem o CEO) e retrospectiva anual.
 - **Insolvência** - alerta amarelo, alerta vermelho, recuperação judicial (prazo de 60 dias, renegociação de dívidas, fechamento de filiais e crédito novo bloqueado), falência com autópsia e reorganização quando a falência não é permanente.
-- **Conquistas e história** - 24 conquistas, linha do tempo dos fatos marcantes e metas de longo prazo por objetivo, na janela História.
+- **Conquistas e história** - 27 conquistas (incluindo escuta ativa e formação de liderança), linha do tempo dos fatos marcantes e metas de longo prazo por objetivo, na janela História.
 - **Produto e operações** - preço, P&D de qualidade, ampliação de capacidade, três fornecedores e alerta de demanda reprimida.
 - **Finanças** - caixa em tempo real, projeção do fechamento, histórico de sete dias, DRE mensal e empréstimos. A cotação da empresa (valuation) fica na janela Mercado, com histórico de 30 dias.
 - **Motor econômico** - demanda B2B e B2C por atratividade (qualidade, reputação e preço), sazonalidade de fim de semana, variação intradiária, gargalo de capacidade e participação disputada com os rivais em cada região.
-- **Polimento** - paleta de comandos (Ctrl+K), tooltips ricos nos indicadores e no mapa, e som opcional sintetizado com Web Audio (sem arquivos de áudio).
-- **Saves** - autosave ao fim do dia e ao sair da página, três slots manuais, exportar/importar JSON e migração automática das versões anteriores (save na versão 4).
+- **Polimento** - paleta de comandos (Ctrl+K), tooltips ricos nos indicadores e no mapa, suporte a `prefers-reduced-motion` e som opcional sintetizado com Web Audio.
+- **Saves** - autosave ao fim do dia e ao sair da página, três slots manuais, exportar/importar JSON e migração automática das versões anteriores (save na versão 5, migrando automaticamente da v4).
 
 O jogo não tem fim: os objetivos viram metas de longo prazo e, sem falência permanente, a empresa continua depois de uma falência.
 
@@ -125,6 +126,7 @@ O plano completo está em [roadmap.md](./roadmap.md).
 | 1 | Fase 3: eventos, equipe, marketing, atmosfera e rebalanceamento | Concluída |
 | 2 | Fase 4: concorrência, mapa e progressão | Concluída |
 | 3 | Fase 5: falência, metas de longo prazo e polimento | Concluída |
+| 4A–4C | Pós-MVP: maquetes por porte/setores, pessoas interativas, RH individual e save v5 | Concluída |
 
 O desenho da Fase 5 está em [docs/fase-5-design.md](./docs/fase-5-design.md).
 

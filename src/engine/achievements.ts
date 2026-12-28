@@ -25,6 +25,12 @@ export type AchievementContext = {
   recoveries: number;
   /** Metas de longo prazo já alcançadas. */
   goalsReached: number;
+  /** Conversas individuais realizadas com pessoas da equipe. */
+  talks?: number;
+  /** Quantidade de setores com líder promovido. */
+  leaders?: number;
+  /** Transferências de setor concluídas. */
+  transfers?: number;
 };
 
 export type Achievement = {
@@ -178,6 +184,24 @@ export const achievements: Achievement[] = [
     name: "Meta alcançada",
     description: "Cumpriu uma meta de longo prazo do objetivo.",
     test: (c) => c.goalsReached >= 1,
+  },
+  {
+    id: "primeira-conversa",
+    name: "Escuta ativa",
+    description: "Conversou individualmente com alguém da equipe.",
+    test: (c) => (c.talks ?? 0) >= 1,
+  },
+  {
+    id: "primeiro-lider",
+    name: "Liderança formada",
+    description: "Promoveu o primeiro líder de setor.",
+    test: (c) => (c.leaders ?? 0) >= 1,
+  },
+  {
+    id: "quatro-lideres",
+    name: "Diretoria completa",
+    description: "Formou um líder em cada um dos quatro setores.",
+    test: (c) => (c.leaders ?? 0) >= 4,
   },
 ];
 

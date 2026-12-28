@@ -500,3 +500,235 @@ html{scroll-behavior:smooth}
  .lp-footer-inner{flex-direction:column;align-items:flex-start}
 }
 
+/* ============================================================================
+   ONDAS 4A, 4B E 4C — MAQUETES POR SETOR, PAINEL DE SETOR E CARTÃO DE PESSOA
+   ============================================================================ */
+
+.timeline-equipe{border-left-color:var(--primary)}
+
+.person-hit,.sector-zone,.hq-floor-slab{cursor:pointer;outline:none}
+.person-hit:hover,.person-hit:focus-visible{filter:brightness(1.16) drop-shadow(0 0 6px color-mix(in oklch,var(--primary) 55%,transparent))}
+.sector-zone:hover,.sector-zone:focus-visible{fill-opacity:.22;stroke-opacity:1}
+.hq-floor-slab:hover,.hq-floor-slab:focus-visible{filter:brightness(1.12)}
+
+@keyframes forklift-drive{
+  0%,100%{transform:translate(0,0)}
+  50%{transform:translate(28px,-14px)}
+}
+.forklift-move{animation:forklift-drive 6.5s ease-in-out infinite}
+.forklift-paused,.office-paused .forklift-move{animation-play-state:paused}
+
+@media(prefers-reduced-motion:reduce){
+  .person-walk,.person-work,.server-light,.forklift-move,.office-alert-glow,.office-complaint{animation:none!important}
+}
+
+/* Tooltip flutuante sobre pessoas na maquete */
+.office-person-tooltip{
+  position:absolute;left:50%;top:18px;transform:translateX(-50%);z-index:12;
+  display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:4px;
+  background:color-mix(in oklch,var(--card) 94%,transparent);
+  border:1px solid color-mix(in oklch,var(--primary) 45%,var(--border));
+  box-shadow:0 12px 28px rgba(0,0,0,.45);pointer-events:none;white-space:nowrap;
+}
+.office-person-tooltip strong{font-size:13px;font-weight:600;color:var(--foreground)}
+.office-person-tooltip span{font-size:12px;color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+
+/* Barra de navegação de andares / setores */
+.hq-floor-bar{
+  position:absolute;left:0;bottom:25px;z-index:10;max-width:calc(100% - 140px);
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  padding:6px;border-radius:6px;
+  background:color-mix(in oklch,var(--card) 92%,transparent);
+  border:1px solid var(--border);backdrop-filter:blur(10px);
+}
+.game-scene.has-floor-bar .office-note,
+.game-scene:has(.hq-floor-bar) .office-note{
+  top:54px;bottom:auto;left:0;z-index:5;
+}
+.hq-floor-bar button{
+  display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 11px;border-radius:4px;
+  border:1px solid transparent;background:transparent;color:var(--muted-foreground);
+  font-size:12px;font-weight:500;cursor:pointer;transition:background .15s,color .15s,border-color .15s;
+}
+.hq-floor-bar button:hover{color:var(--foreground);background:color-mix(in oklch,var(--foreground) 6%,transparent)}
+.hq-floor-bar button.active{
+  color:var(--foreground);background:color-mix(in oklch,var(--primary) 16%,var(--card));
+  border-color:color-mix(in oklch,var(--primary) 55%,transparent);
+}
+.hq-floor-bar kbd{
+  font-family:'IBM Plex Mono',monospace;font-size:10px;padding:1px 5px;border-radius:3px;
+  background:color-mix(in oklch,var(--foreground) 8%,transparent);color:var(--muted-foreground);
+}
+.hq-floor-bar small{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+.hq-floor-bar button.floor-status-sobrecarregado{border-color:color-mix(in oklch,#d99b52 45%,transparent)}
+.hq-floor-bar button.floor-status-crise{border-color:color-mix(in oklch,var(--destructive) 65%,transparent)}
+
+/* Painel lateral do setor */
+.sector-panel{
+  position:absolute;top:16px;right:16px;bottom:16px;width:332px;max-width:calc(100% - 32px);z-index:14;
+  display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:6px;overflow-y:auto;
+  background:color-mix(in oklch,var(--card) 96%,transparent);
+  border:1px solid var(--border);box-shadow:0 18px 48px rgba(0,0,0,.55);backdrop-filter:blur(14px);
+}
+.sector-panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.sector-panel-head h3{margin:2px 0 2px;font-family:'Fraunces',Georgia,serif;font-size:20px;line-height:1.15;color:var(--foreground)}
+.sector-panel-head p{margin:0;font-size:12px;color:var(--muted-foreground)}
+.sector-back-btn{padding:6px 10px;font-size:12px;gap:5px;white-space:nowrap}
+
+.sector-status-banner{
+  display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:4px;
+  border:1px solid var(--border);font-size:12px;
+}
+.sector-status-banner strong{display:block;font-size:12px;margin-bottom:2px}
+.sector-status-banner span{display:block;color:var(--muted-foreground);line-height:1.35}
+.sector-status-normal{border-color:color-mix(in oklch,#73a58c 45%,transparent);background:color-mix(in oklch,#73a58c 10%,transparent);color:#93c5ab}
+.sector-status-sobrecarregado{border-color:color-mix(in oklch,#d99b52 55%,transparent);background:color-mix(in oklch,#d99b52 12%,transparent);color:#eab372}
+.sector-status-crise{border-color:color-mix(in oklch,var(--destructive) 65%,transparent);background:color-mix(in oklch,var(--destructive) 14%,transparent);color:#ef8e8e}
+
+.sector-metrics-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sector-metrics-grid>div{
+  padding:10px;border-radius:4px;border:1px solid color-mix(in oklch,var(--border) 80%,transparent);
+  background:color-mix(in oklch,var(--background) 60%,transparent);
+}
+.sector-metrics-grid small{display:block;font-size:10px;letter-spacing:.08em;color:var(--muted-foreground)}
+.sector-metrics-grid strong{display:block;margin-top:3px;font-size:16px;font-variant-numeric:tabular-nums;color:var(--foreground)}
+.sector-metrics-grid span{display:block;margin-top:2px;font-size:11px;color:var(--muted-foreground)}
+
+.sector-effect-row{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:4px;
+  border:1px solid color-mix(in oklch,var(--primary) 30%,var(--border));
+  background:color-mix(in oklch,var(--primary) 7%,transparent);font-size:12px;
+}
+.sector-effect-row strong{font-variant-numeric:tabular-nums;font-size:13px}
+
+.sector-section-head{
+  display:flex;align-items:center;justify-content:space-between;
+  font-size:10px;letter-spacing:.09em;color:var(--muted-foreground);margin-bottom:6px;
+}
+.sector-people-list{display:flex;flex-direction:column;gap:5px}
+.sector-person-row{
+  display:flex;align-items:center;gap:9px;width:100%;padding:7px 9px;border-radius:4px;text-align:left;
+  border:1px solid color-mix(in oklch,var(--border) 75%,transparent);
+  background:color-mix(in oklch,var(--background) 55%,transparent);color:var(--foreground);cursor:pointer;
+}
+.sector-person-row:hover{border-color:color-mix(in oklch,var(--primary) 55%,transparent);background:color-mix(in oklch,var(--primary) 9%,var(--background))}
+.sector-person-icon{
+  display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:4px;
+  background:color-mix(in oklch,var(--primary) 12%,transparent);color:var(--primary);flex-shrink:0;
+}
+.sector-person-meta{flex:1;min-width:0}
+.sector-person-meta strong{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sector-person-meta small{display:block;font-size:11px;color:var(--muted-foreground)}
+.sector-person-morale{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.sector-more-note,.sector-empty{margin:4px 0 0;font-size:11.5px;color:var(--muted-foreground)}
+
+.sector-departures ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.sector-departures li{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;
+  padding:5px 8px;border-radius:4px;background:color-mix(in oklch,var(--background) 45%,transparent);
+}
+.sector-departures li small{color:var(--muted-foreground)}
+.sector-panel-actions{margin-top:auto;padding-top:4px}
+
+/* Cartão individual do funcionário (PersonCard) */
+.person-card-dialog{max-width:560px!important;width:calc(100% - 24px);max-height:88vh;overflow-y:auto}
+.person-card-header{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding-right:24px}
+.person-card-name{display:flex;align-items:center;gap:8px;font-family:'Fraunces',Georgia,serif;font-size:24px;margin:2px 0 4px}
+.person-crown{color:var(--primary)}
+.person-morale-pill{
+  display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:4px;
+  border:1px solid var(--border);background:color-mix(in oklch,var(--background) 70%,transparent);
+  font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;
+}
+
+.person-metrics-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.person-metrics-grid>div{
+  padding:10px 12px;border-radius:4px;border:1px solid var(--border);
+  background:color-mix(in oklch,var(--background) 55%,transparent);
+}
+.person-metrics-grid small{display:block;font-size:10px;letter-spacing:.08em;color:var(--muted-foreground)}
+.person-metrics-grid strong{display:block;margin-top:3px;font-size:16px;font-variant-numeric:tabular-nums}
+.person-metrics-grid span{display:block;margin-top:2px;font-size:11px;color:var(--muted-foreground)}
+
+.person-concern-box{
+  margin-top:12px;padding:12px 14px;border-radius:4px;
+  border:1px solid color-mix(in oklch,var(--primary) 45%,var(--border));
+  background:color-mix(in oklch,var(--primary) 8%,transparent);
+}
+.person-concern-box strong{display:block;font-size:13px;color:var(--foreground);margin-bottom:4px}
+.person-concern-box p{margin:0 0 4px;font-size:12.5px;color:var(--foreground)}
+.person-concern-box small{font-size:11.5px;color:var(--muted-foreground)}
+
+.person-actions-section{margin-top:14px}
+.person-actions-section h4{margin:0 0 8px;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted-foreground)}
+.person-action-grid{display:flex;flex-direction:column;gap:8px}
+.person-action-btn{
+  justify-content:flex-start!important;text-align:left;height:auto!important;padding:10px 12px!important;gap:10px;
+}
+.person-action-btn strong{display:block;font-size:13px;font-weight:600}
+.person-action-btn small{display:block;font-size:11.5px;color:var(--muted-foreground);font-weight:400}
+.person-salary-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.person-transfer-row{display:flex;align-items:center;gap:8px}
+.person-select{
+  flex:1;height:38px;padding:0 10px;border-radius:4px;border:1px solid var(--border);
+  background:var(--background);color:var(--foreground);font-size:13px;
+}
+.person-danger-btn:hover:not(:disabled){border-color:color-mix(in oklch,var(--destructive) 65%,transparent);color:#f29b9b}
+
+.person-confirm-box{
+  margin-top:14px;padding:14px;border-radius:4px;
+  border:1px solid color-mix(in oklch,var(--primary) 55%,var(--border));
+  background:color-mix(in oklch,var(--background) 82%,transparent);
+}
+.person-confirm-head{display:flex;align-items:center;gap:7px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--primary);margin-bottom:6px}
+.person-confirm-box p{margin:0 0 12px;font-size:13px;line-height:1.45;color:var(--foreground)}
+.person-confirm-actions{display:flex;justify-content:flex-end;gap:8px}
+
+/* Diretório de pessoas na janela Equipe */
+.team-directory{margin-top:14px}
+.directory-count{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted-foreground);white-space:nowrap}
+.directory-controls{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:10px 0 12px}
+.directory-filters{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.directory-filters button{
+  height:30px;padding:0 10px;border-radius:4px;border:1px solid var(--border);
+  background:transparent;color:var(--muted-foreground);font-size:12px;cursor:pointer;
+}
+.directory-filters button.active{
+  color:var(--foreground);background:color-mix(in oklch,var(--primary) 16%,transparent);
+  border-color:color-mix(in oklch,var(--primary) 55%,transparent);
+}
+.directory-search{
+  display:flex;align-items:center;gap:7px;height:32px;padding:0 10px;border-radius:4px;
+  border:1px solid var(--border);background:color-mix(in oklch,var(--background) 70%,transparent);
+  color:var(--muted-foreground);min-width:210px;
+}
+.directory-search input{
+  border:0;outline:none;background:transparent;color:var(--foreground);font-size:12.5px;width:100%;
+}
+.directory-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:260px;overflow-y:auto;padding-right:2px}
+.directory-row{
+  display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:4px;text-align:left;
+  border:1px solid color-mix(in oklch,var(--border) 80%,transparent);
+  background:color-mix(in oklch,var(--background) 55%,transparent);color:var(--foreground);cursor:pointer;
+}
+.directory-row:hover{border-color:color-mix(in oklch,var(--primary) 55%,transparent);background:color-mix(in oklch,var(--primary) 8%,var(--background))}
+.directory-avatar{
+  display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:4px;
+  background:color-mix(in oklch,var(--primary) 12%,transparent);color:var(--primary);flex-shrink:0;
+}
+.directory-identity{flex:1;min-width:0}
+.directory-identity strong{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.directory-identity small{display:block;font-size:11px;color:var(--muted-foreground);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.directory-stats{text-align:right;font-variant-numeric:tabular-nums;flex-shrink:0}
+.directory-stats span{display:block;font-size:11px;color:var(--muted-foreground)}
+.directory-stats b{display:block;font-size:11.5px;font-weight:600}
+
+@media(max-width:740px){
+  .sector-panel{left:12px;right:12px;width:auto;top:auto;max-height:60%}
+  .person-metrics-grid,.person-salary-group,.directory-list{grid-template-columns:1fr}
+  .hq-floor-bar{bottom:10px;max-width:calc(100% - 116px)}
+  .game-scene.has-floor-bar .office-note,
+  .game-scene:has(.hq-floor-bar) .office-note{top:42px;bottom:auto}
+}
+
+
