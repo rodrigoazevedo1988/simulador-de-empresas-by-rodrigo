@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { defaultCompany } from "@/config/game";
+import { spawnEvent } from "@/engine/events";
 import { useGame } from "@/store/game";
 import { readSlot } from "@/store/persistence";
 import { Game } from "./Game";
@@ -43,5 +44,21 @@ describe("Tela do escritório", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
     expect(useGame.getState().speed).toBe(1);
+  });
+
+  it("avisa o evento no escritório, abre a decisão e resolve", () => {
+    const withEvent = spawnEvent(useGame.getState(), "cliente-reclamacao", 600);
+    useGame.setState({ events: withEvent.events, eventId: withEvent.eventId });
+    render(<Game onHome={() => {}} />);
+    act(() => useGame.getState().advance(30000));
+
+    expect(screen.getByText("Cliente insatisfeito nas redes")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "1 decisão pendente" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pular até o próximo evento" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Abrir" }));
+    expect(screen.getByText(/Decida até o dia 4\./)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Resolver e pedir desculpas/ }));
+    expect(useGame.getState().events[0]?.status).toBe("resolvido");
   });
 });

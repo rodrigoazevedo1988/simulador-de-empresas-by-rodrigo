@@ -76,7 +76,7 @@ describe("Motor de eventos", () => {
   it("estima a receita mensal pela referência no começo e pelo histórico depois", () => {
     const state = fresh();
     const reference = monthlyRevenue(state);
-    expect(reference).toBeGreaterThan(50000);
+    expect(reference).toBeGreaterThan(30000);
     const day = {
       day: 1,
       sales: 10,
@@ -148,7 +148,7 @@ describe("Motor de eventos", () => {
     const first = state.events[0]!;
     const revenue = monthlyRevenue(state);
     const resolved = resolveEvent(state, first.id, "desconto");
-    expect(resolved.cash).toBeGreaterThan(state.cash + revenue * 0.5);
+    expect(resolved.cash).toBeGreaterThan(state.cash + revenue * 0.2);
     expect(resolved.reputation).toBe(state.reputation + 2);
     expect(resolved.modifiers[0]?.label).toBe("Pedido grande em andamento");
     expect(resolved.events[0]?.status).toBe("resolvido");

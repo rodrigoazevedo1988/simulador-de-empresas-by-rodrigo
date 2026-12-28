@@ -121,6 +121,11 @@ function profileAttraction(profile: 'b2b' | 'b2c', company: Company, product: Pr
   return Math.pow(quality, qualityWeight) * Math.pow(brand, brandWeight) / Math.pow(priceRatio, elasticity);
 }
 
+/** A concorrência fica mais forte com o tempo; reputação, qualidade e preço seguram a participação. */
+export function competitionIndex(company: Company, day: number) {
+  return 1 + Math.min(0.8, rulesFor(company.difficulty).competition * (day - 1));
+}
+
 function profilePeriod(profile: 'b2b' | 'b2c', input: SimulationInput) {
   const { company, product, reputation, day, fromMinute, toMinute } = input;
   const config = economyFor(company.sector, company.realCompanyId);
@@ -136,7 +141,7 @@ function profilePeriod(profile: 'b2b' | 'b2c', input: SimulationInput) {
   const noise = 0.94 + (((day * 11 + hour * 7) % 7) / 50);
   const market = config.baseDemand * city.market * profileShare * cityProfile * seasonality * macro * duration * intraday * noise * rulesFor(company.difficulty).demandMultiplier * (input.demandMultiplier ?? 1);
   const attraction = profileAttraction(profile, company, product, reputation, input.qualityBonus ?? 0);
-  const competitor = profile === 'b2b' ? 1.4 : 1.2;
+  const competitor = (profile === 'b2b' ? 1.4 : 1.2) * competitionIndex(company, day);
   const demand = market * (attraction / (attraction + competitor));
   return { market, demand, sales: 0 };
 }
@@ -159,7 +164,11 @@ export function simulatePeriod(input: SimulationInput): PeriodResult {
   const b2b = profilePeriod('b2b', input);
   const b2c = profilePeriod('b2c', input);
   const demand = b2b.demand + b2c.demand;
-  const sales = Math.min(Math.max(0, Math.round(demand)), Math.max(0, input.remainingCapacity));
+  // Arredondamento sem viés: a fração da hora vem de dia e hora, então a média das vendas
+  // acompanha a demanda mesmo quando ela é menor que meia unidade por hora.
+  const jitter = (((input.day * 13 + Math.floor(input.fromMinute / 60) * 7) % 10) + 1) / 11;
+  const wanted = Math.max(0, Math.floor(demand + jitter));
+  const sales = Math.min(wanted, Math.max(0, input.remainingCapacity));
   const b2bSales = demand > 0 ? Math.round(sales * (b2b.demand / demand)) : 0;
   b2b.sales = b2bSales;
   b2c.sales = sales - b2bSales;
@@ -170,7 +179,7 @@ export function simulatePeriod(input: SimulationInput): PeriodResult {
     variableCosts: sales * unitCostFor(input.company, input.product) * (input.costMultiplier ?? 1),
     demand,
     marketDemand: b2b.market + b2c.market,
-    unmet: Math.max(0, Math.round(demand) - sales),
+    unmet: Math.max(0, wanted - sales),
     b2b,
     b2c,
   };

@@ -2,7 +2,7 @@ import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
 import { Minus, Plus, RotateCcw } from 'lucide-react';
 import type { CSSProperties } from 'react';
 
-type Props = { sector?: string; name?: string; color?: string; paused?: boolean; interactive?: boolean; scale?: 'startup' | 'enterprise'; onDesk?: () => void };
+type Props = { sector?: string; name?: string; color?: string; paused?: boolean; interactive?: boolean; scale?: 'startup' | 'enterprise'; onDesk?: () => void; people?: number; morale?: number; atmosphere?: 'calmo' | 'alerta' | 'crise'; campaign?: string | null };
 function Desk({ x, y, ceo = false }: { x: number; y: number; ceo?: boolean }) {
   return <g transform={`translate(${x} ${y})`}>
     <ellipse cx="10" cy="55" rx="71" ry="25" fill="var(--scene-shadow)" opacity=".35" />
@@ -31,8 +31,32 @@ function Person({ x, y, tone, walk, delay = 0 }: { x: number; y: number; tone: s
     <ellipse cx="0" cy="-47" rx="10" ry="12" fill="var(--scene-skin)"/><path d="M-10-45Q-14-66 2-61Q15-60 11-47L4-52-8-50Z" fill="var(--scene-hair)"/>
   </g></g>;
 }
-export function Office({ sector = 'tech', name = 'Sua próxima grande ideia', color = '#ea8955', paused = false, interactive = false, scale = 'startup', onDesk }: Props) {
-  return <div className={`office-viewport ${paused ? 'office-paused' : ''}`} style={{ '--brand-color': color } as CSSProperties}>
+// Lugares do escritório: quem senta nas mesas e quem circula. A quantidade desenhada acompanha a equipe.
+const deskSeats = [
+  { desk: [340, 338], person: [326, 378], tone: 'var(--scene-shirt-blue)', delay: 1 },
+  { desk: [458, 397], person: [443, 440], tone: 'var(--scene-shirt-sage)', delay: 2 },
+  { desk: [493, 271], person: [479, 311], tone: 'var(--scene-shirt-sage)', delay: -2 },
+  { desk: [688, 285], person: [674, 325], tone: 'var(--scene-shirt-purple)', delay: -4 },
+];
+const walkSeats = [
+  { x: 547, y: 355, tone: 'var(--brand-color)', delay: 0 },
+  { x: 734, y: 443, tone: 'var(--scene-shirt-purple)', delay: -7 },
+  { x: 600, y: 300, tone: 'var(--scene-shirt-blue)', delay: -3 },
+  { x: 200, y: 400, tone: 'var(--scene-shirt-sage)', delay: -11 },
+];
+// Conteúdo da estante central: muda com o setor.
+function ShelfArt({ sector }: { sector: string }) {
+  if (sector === 'tech') return <><path d="M-36-24-7-10v23l-29-14ZM18 3 50-13V9L18 25Z" fill="var(--scene-metal)"/><path d="M-31-17-14-9M-31-10-14-2M25 7l18-9" stroke="var(--scene-screen-line)" strokeWidth="2" className="server-light"/></>;
+  if (sector === 'food') return <><ellipse cx="-18" cy="-9" rx="17" ry="8" fill="var(--scene-pot-top)"/><path d="M-35-9v12q17 19 34 0V-9" fill="var(--scene-metal)"/><path d="M29 11q-13-14 0-22" fill="none" stroke="var(--scene-text)" className="server-light"/></>;
+  if (sector === 'retail') return <><path d="M-36-25-8-11v25L-35 0Z" fill="var(--scene-metal)"/><path d="M19 3 46-10v23L19 27Z" fill="var(--scene-metal)"/><path d="M-32-20-23-15v9l-9-5ZM-20-14-11-9v9l-9-5Z" fill="var(--brand-color)"/><path d="M23 6l9-4v9l-9 4ZM34 1l9-4v9l-9 4Z" fill="var(--scene-box)"/><path d="M-31 18-6 31v17l-25-13Z" fill="var(--scene-box)"/></>;
+  return <><path d="M-36-24-8-10v26l-28-14Z" fill="var(--scene-metal)"/><path d="M18 2 48-13v24L18 26Z" fill="var(--scene-chair)"/><circle cx="-21" cy="4" r="7" fill="var(--brand-color)" className="server-light"/><path d="M26 6l16-8M26 13l16-8" stroke="var(--scene-edge)" strokeWidth="3"/><path d="M-30 20-6 32v15l-24-12Z" fill="var(--scene-metal)"/></>;
+}
+export function Office({ sector = 'tech', name = 'Sua próxima grande ideia', color = '#ea8955', paused = false, interactive = false, scale = 'startup', onDesk, people = 5, morale = 80, atmosphere = 'calmo', campaign = null }: Props) {
+  const others = Math.max(0, Math.min(8, Math.round(people)) - 1);
+  const deskCount = Math.min(others, scale === 'enterprise' ? 4 : 2);
+  const walkCount = Math.max(0, Math.min(others - deskCount, walkSeats.length));
+  const lowMorale = morale < 40;
+  return <div className={`office-viewport ${paused ? 'office-paused' : ''} ${lowMorale ? 'office-morale-low' : ''} office-atmo-${atmosphere}`} style={{ '--brand-color': color } as CSSProperties}>
     <TransformWrapper initialScale={1} minScale={.75} maxScale={1.8} centerOnInit wheel={{ step: .06 }} pinch={{ step: 5 }} doubleClick={{ disabled: true }} panning={{ excluded: ['desk-target'] }}>
       {({ zoomIn, zoomOut, resetTransform }) => <>
         <TransformComponent wrapperStyle={{ width: '100%', height: '100%' }} contentStyle={{ width: '100%', height: '100%' }}>
@@ -57,19 +81,20 @@ export function Office({ sector = 'tech', name = 'Sua próxima grande ideia', co
             <path d="M315 178 427 122v102l-112 56Z" fill="var(--scene-board)" stroke="var(--scene-edge)" strokeWidth="5"/>
             <path d="M334 203 350 188 365 197 391 166 411 158" stroke="var(--brand-color)" strokeWidth="3" fill="none"/><path d="M332 233 411 193M334 242 385 216" stroke="var(--scene-board-line)" strokeWidth="3"/>
             <g transform="matrix(1 .5 0 1 635 177)"><rect width="126" height="56" rx="4" fill="var(--scene-sign)" stroke="var(--scene-edge)"/><text x="63" y="26" textAnchor="middle" fontSize="14" fontWeight="700" fill="var(--brand-color)">{name.slice(0, 17)}</text><text x="63" y="43" textAnchor="middle" fontSize="6" letterSpacing="3" fill="var(--scene-text)">GRANDES IDEIAS. PRIMEIRO DIA.</text></g>
+            {campaign && <g className="office-campaign" transform="matrix(1 .5 0 1 635 242)"><rect width="126" height="26" rx="3" fill="var(--brand-color)"/><text x="63" y="17" textAnchor="middle" fontSize="8" fontWeight="700" letterSpacing="1" fill="var(--scene-label)">CAMPANHA · {campaign.toUpperCase()}</text></g>}
             <path d="M806 294 852 317v117l-46-23Z" fill="var(--scene-door)" stroke="var(--scene-edge)" strokeWidth="4"/><path d="M815 307 842 321v40l-27-13Z" fill="var(--scene-window)"/><path d="M840 382v7" stroke="var(--brand-color)" strokeWidth="4"/>
             <Plant x={474} y={289}/><Plant x={151} y={434}/><Plant x={852} y={456}/>
             <path d="M593 359 713 299 818 352 698 412Z" fill="var(--scene-rug)" stroke="var(--scene-rug-edge)"/>
             <g transform="translate(697 334)"><path d="M-53-16 0-42 58-13v34L5 48-53 18Z" fill="var(--scene-sofa)"/><path d="M-53-16v-24L0-67 58-39v26L5 14Z" fill="var(--scene-sofa-back)"/><path d="M-53-16 5 14 58-13M5 14v34" stroke="var(--scene-sofa-line)" strokeWidth="2"/></g>
             <g transform="translate(651 401)"><path d="M-25-5 4-20 39-3 9 13Z" fill="var(--scene-wood)"/><path d="M-25-5v22M39-3v22M9 13v20" stroke="var(--scene-metal)" strokeWidth="4"/><path d="M-2-12 16-3 5 3-12-5Z" fill="var(--scene-paper)"/></g>
-            {scale === 'enterprise' && <><Desk x={493} y={271}/><Person x={479} y={311} tone="var(--scene-shirt-sage)" delay={-2}/><Desk x={688} y={285}/><Person x={674} y={325} tone="var(--scene-shirt-purple)" delay={-4}/></>}
-            <Desk x={340} y={338}/><Person x={326} y={378} tone="var(--scene-shirt-blue)" delay={1}/>
-            <Desk x={458} y={397}/><Person x={443} y={440} tone="var(--scene-shirt-sage)" delay={2}/>
+            {deskSeats.slice(0, deskCount).map((seat) => <g key={`${seat.desk[0]}-${seat.desk[1]}`}><Desk x={seat.desk[0]!} y={seat.desk[1]!}/><Person x={seat.person[0]!} y={seat.person[1]!} tone={seat.tone} delay={seat.delay}/></g>)}
             <g transform="translate(287 445)"><path d="M-48-30 2-55 62-25v66L12 67-48 36Z" fill="var(--scene-shelf)"/><path d="M-48-8 12 22 62-3M-48 15 12 45 62 20M12-1v68" stroke="var(--scene-edge)" strokeWidth="4"/>
-              {sector === 'tech' ? <><path d="M-36-24-7-10v23l-29-14ZM18 3 50-13V9L18 25Z" fill="var(--scene-metal)"/><path d="M-31-17-14-9M-31-10-14-2M25 7l18-9" stroke="var(--scene-screen-line)" strokeWidth="2" className="server-light"/></> : sector === 'food' ? <><ellipse cx="-18" cy="-9" rx="17" ry="8" fill="var(--scene-pot-top)"/><path d="M-35-9v12q17 19 34 0V-9" fill="var(--scene-metal)"/><path d="M29 11q-13-14 0-22" fill="none" stroke="var(--scene-text)" className="server-light"/></> : <><path d="M-35-25-8-11v25L-35 0Z" fill="var(--scene-box)"/><path d="M19 3 46-10v23L19 27Z" fill="var(--scene-box)"/><path d="M-31 18-6 31v17l-25-13Z" fill="var(--scene-box)"/></>}
+              <ShelfArt sector={sector}/>
             </g>
-            <Person x={547} y={355} tone="var(--brand-color)" walk/><Person x={734} y={443} tone="var(--scene-shirt-purple)" walk delay={-7}/>
+            {walkSeats.slice(0, walkCount).map((seat) => <Person key={seat.x} x={seat.x} y={seat.y} tone={seat.tone} walk delay={seat.delay}/>)}
+            {lowMorale && <g className="office-complaint" transform="translate(566 286)"><rect x="-15" y="-11" width="30" height="16" rx="8" fill="var(--scene-label)"/><path d="M-6 5-9 12 1 5Z" fill="var(--scene-label)"/><circle cx="-6" cy="-3" r="1.7" fill="var(--scene-text)"/><circle cx="0" cy="-3" r="1.7" fill="var(--scene-text)"/><circle cx="6" cy="-3" r="1.7" fill="var(--scene-text)"/></g>}
             <ellipse cx="542" cy="493" rx="117" ry="53" fill="url(#roomGlow)"/>
+            {atmosphere !== 'calmo' && <ellipse className="office-alert-glow" cx="508" cy="380" rx="400" ry="215" fill={atmosphere === 'crise' ? 'var(--destructive)' : 'var(--primary)'} opacity={atmosphere === 'crise' ? .16 : .1}/>}
             <Desk x={573} y={488} ceo/>
             {interactive && <g role="button" tabIndex={0} aria-label="Minha mesa" className="desk-target" onClick={onDesk} onKeyDown={(e) => { if(e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onDesk?.(); } }}>
               <path d="M492 475 567 435 650 477 575 519Z" fill="transparent" stroke="var(--brand-color)" strokeWidth="2" strokeDasharray="5 5"/>

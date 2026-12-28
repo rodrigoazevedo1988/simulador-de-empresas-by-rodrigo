@@ -50,7 +50,7 @@ function initialMail(company: Company): MailMessage {
 }
 
 /** Multiplicadores que a equipe, as campanhas, os efeitos temporários e o câmbio aplicam à operação. */
-function multipliers(state: GameData) {
+export function operationMultipliers(state: GameData) {
   const company = state.company;
   if (!company) return { demandMultiplier: 1, costMultiplier: 1, qualityBonus: 0 };
   const staff = staffingFor(state.product, state.team, state.morale);
@@ -94,7 +94,7 @@ export function alertLevel(state: GameData): AlertLevel {
 function simulateTo(state: GameData, target: number): GameData {
   const company = state.company;
   if (!company) return { ...state, minute: target };
-  const mult = multipliers(state);
+  const mult = operationMultipliers(state);
   const config = economyFor(company.sector, company.realCompanyId);
   let next = state;
   let minute = state.minute;
@@ -128,9 +128,10 @@ function simulateTo(state: GameData, target: number): GameData {
     if (result.sales > 0) updated = pushLog(updated, 'sale', `Venda: ${result.sales} ${config.unit} (+${money(result.revenue)})`, result.minute);
     if (result.unmet >= 1 && !hadUnmet) {
       updated = pushLog(updated, 'warning', `Demanda reprimida: ${Math.round(result.unmet)} ${config.unit} sem capacidade`, result.minute);
-      updated = pushMail(updated, { sender: 'Operações', subject: 'Capacidade no limite', body: `Há demanda reprimida de ${Math.round(result.unmet)} ${config.unit}. Amplie a capacidade no Produto, contrate em Operações ou revise preço e fornecedor para equilibrar a operação.` }, { kind: 'warning' });
+      const lastWarning = next.emails.find((mail) => mail.subject === 'Capacidade no limite');
+      if (!lastWarning || next.day - lastWarning.day >= 5) updated = pushMail(updated, { sender: 'Operações', subject: 'Capacidade no limite', body: `Há demanda reprimida de ${Math.round(result.unmet)} ${config.unit}. Amplie a capacidade no Produto, contrate em Operações ou revise preço e fornecedor para equilibrar a operação.` }, { kind: 'warning' });
     }
-    if (firstSale) updated = pushMail(updated, { sender: 'Comercial', subject: 'Primeira venda do expediente', body: `A primeira venda de hoje foi registrada: ${result.sales} ${config.unit}, com receita de ${money(result.revenue)}. O log ao vivo acompanha as próximas movimentações.` }, { kind: 'info' });
+    if (firstSale && next.history.length === 0) updated = pushMail(updated, { sender: 'Comercial', subject: 'Primeira venda da empresa', body: `A primeira venda foi registrada: ${result.sales} ${config.unit}, com receita de ${money(result.revenue)}. O log ao vivo acompanha as próximas movimentações.` }, { kind: 'info' });
     next = updated;
     minute = boundary;
   }

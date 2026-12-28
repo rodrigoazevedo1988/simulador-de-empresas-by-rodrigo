@@ -45,7 +45,7 @@ export function reputationTarget(input: {
   service: number;
   brandBase: number;
 }): number {
-  return clamp(20 + 0.4 * (input.quality - 40) + 4 * (input.service - 1) + input.brandBase, 5, 97);
+  return clamp(36 + 0.4 * (input.quality - 40) + 4 * (input.service - 1) + input.brandBase, 5, 97);
 }
 
 export function stepReputation(input: {

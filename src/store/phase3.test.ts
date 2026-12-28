@@ -60,7 +60,7 @@ describe("Fase 3 no store", () => {
     const state = fresh({ cash: 200000 });
     const revenue = monthlyRevenue(state);
     useGame.getState().startCampaign("redes");
-    expect(useGame.getState().cash).toBeCloseTo(state.cash - 0.12 * revenue, 5);
+    expect(useGame.getState().cash).toBeCloseTo(state.cash - 0.05 * revenue, 5);
     expect(useGame.getState().campaigns).toHaveLength(1);
     useGame.getState().startCampaign("tv");
     expect(useGame.getState().campaigns).toHaveLength(1);

@@ -35,8 +35,11 @@ bun run dev      # http://localhost:8080
 3. **Mesa** - clique na sua mesa para sentar e abrir o computador da empresa. O tempo fica pausado enquanto você trabalha.
 4. **Produto** - ajuste o preço com prévia de elasticidade, invista em qualidade, amplie a capacidade e troque de fornecedor.
 5. **Finanças** - acompanhe caixa, receita e custo variável em tempo real, o DRE do fechamento mensal e tome empréstimos a Selic mais spread.
-6. **Resumo do dia** - vendas, gastos, caixa e fatos marcantes. A partida é salva automaticamente ao fim de cada dia.
-7. **Salvar e carregar** - o ícone de pasta abre o autosave, os três slots manuais e a exportação e importação em JSON.
+6. **Eventos** - chegam como avisos no escritório e no E-mail, com 2 a 4 escolhas, prévia de impacto e prazo. Crises pausam o relógio. "Pular até o próximo evento" avança os dias até a próxima decisão.
+7. **Equipe** - contrate e demita por área, ajuste o nível salarial e acompanhe moral, produtividade e risco de saída.
+8. **Marketing** - inicie campanhas pagas (redes, influenciadores, eventos e TV) para puxar reputação e demanda.
+9. **Resumo do dia** - vendas, gastos, caixa e fatos marcantes. A partida é salva automaticamente ao fim de cada dia.
+10. **Salvar e carregar** - o ícone de pasta abre o autosave, os três slots manuais e a exportação e importação em JSON.
 
 ## O que já existe
 
@@ -45,13 +48,17 @@ bun run dev      # http://localhost:8080
 - **Cenários reais** - dez empresas públicas com escala própria de receita, equipe, caixa, dívida, capacidade e custos. São parâmetros de simulação, não uma cópia contábil das empresas.
 - **Relógio e ciclo diário** - expediente de 08:00 às 18:00 (1x dura cerca de 2,5 minutos), pausa, três velocidades e resumo do dia.
 - **Escritório vivo** - cena isométrica em SVG com zoom e pan, pessoas animadas e mesa clicável.
-- **Computador da mesa** - sete janelas (E-mail, Finanças, Produto, Equipe, Marketing, Mercado e Mapa) e log ao vivo. E-mail, Finanças e Produto têm interação; as demais são de leitura.
+- **Computador da mesa** - sete janelas (E-mail, Finanças, Produto, Equipe, Marketing, Mercado e Mapa) e log ao vivo. E-mail, Finanças, Produto, Equipe e Marketing têm interação; Mercado e Mapa são de leitura.
+- **Eventos** - catálogo de 60 eventos (gerais, por setor, macroeconômicos e em cadeia) com gatilho aleatório, sazonal, por condição ou em cadeia; escolhas com prévia de impacto, prazo e consequências atrasadas; notificações flutuantes no escritório.
+- **Equipe** - quatro áreas com efeito próprio na operação (desenvolvimento, comercial, operações e atendimento), contratar e demitir, nível salarial, moral com risco de saída e impacto na capacidade e na demanda.
+- **Marketing** - campanhas pagas e reputação dinâmica (0 a 100), com reflexo no escritório.
+- **Atmosfera reativa** - estados calmo, alerta e crise mudam luzes, borda da tela, ritmo das pessoas e avisos.
 - **Produto e operações** - preço, P&D de qualidade, ampliação de capacidade, três fornecedores e alerta de demanda reprimida.
-- **Finanças** - caixa em tempo real, histórico de sete dias, DRE mensal, empréstimos e estimativa de valuation.
-- **Motor econômico** - demanda B2B e B2C por atratividade (qualidade, reputação e preço), sazonalidade de fim de semana, variação intradiária e gargalo de capacidade.
+- **Finanças** - caixa em tempo real, projeção do fechamento, histórico de sete dias, DRE mensal, empréstimos e estimativa de valuation.
+- **Motor econômico** - demanda B2B e B2C por atratividade (qualidade, reputação e preço), sazonalidade de fim de semana, variação intradiária, gargalo de capacidade e concorrência que cresce com o tempo.
 - **Saves** - autosave ao fim do dia e ao sair da página, três slots manuais e exportar/importar JSON.
 
-Ainda sem efeito prático: os interruptores Pausa automática em crises e Falência permanente, o objetivo escolhido e a macroeconomia dinâmica. Eles entram nas próximas ondas.
+Ainda sem efeito prático: o objetivo escolhido e o interruptor Falência permanente. Eles entram nas próximas ondas.
 
 ## Arquitetura
 
@@ -75,13 +82,18 @@ Princípios:
 
 ## Testes
 
-66 testes em 11 arquivos (`bun run test`) cobrem o motor econômico, o calendário, o PRNG, o ciclo diário, os dez cenários reais, a persistência (autosave, slots e importação inválida) e a interface do diálogo de salvar/carregar e da tela do escritório.
+120 testes em 17 arquivos (`bun run test`) cobrem o motor econômico, o calendário, o PRNG, o ciclo diário, os dez cenários reais, a persistência (autosave, slots, migração e importação inválida), o motor de eventos, a equipe, o marketing e a interface do computador e da tela do escritório.
+
+O balanceamento tem testes próprios: um ano inteiro nos quatro setores verifica que, em Carreira, jogar passivamente não multiplica o caixa; em Hardcore, leva à falência; em Arcade, se sustenta; e que conduzir a empresa com cuidado faz o caixa crescer.
 
 ## Decisões de design
 
 - **Calendário de 30 dias** - 12 meses de 30 dias, 360 dias por ano. O dia 1 é uma quinta-feira.
 - **Saves locais** - tudo fica no `localStorage` do navegador, com versão e validação. Não há nuvem nem conta no MVP.
 - **Carregar pausa a partida** - um save aberto no meio do expediente volta pausado, no mesmo minuto.
+- **Eventos com prazo** - todo evento expira em até cinco dias, ou no prazo do próprio evento. Ignorar tem consequência.
+- **Margem apertada** - a empresa começa com margem baixa e a concorrência cresce com o tempo. Em Carreira, jogar passivamente estagna; em Hardcore, leva à falência; em Arcade, sustenta.
+- **Cenários reais calibrados** - as despesas operacionais são dimensionadas para que a margem líquida comece em 15%. São parâmetros de simulação, não uma cópia contábil.
 
 ## Roadmap
 
@@ -90,8 +102,8 @@ O plano completo está em [roadmap.md](./roadmap.md).
 | Onda | Foco | Situação |
 | --- | --- | --- |
 | 0 | Fundações: saves, calendário, PRNG e store | Concluída |
-| 1 | Fase 3: eventos, equipe, marketing, atmosfera e rebalanceamento | Próxima |
-| 2 | Fase 4: concorrência, mapa e progressão | Planejada |
+| 1 | Fase 3: eventos, equipe, marketing, atmosfera e rebalanceamento | Concluída |
+| 2 | Fase 4: concorrência, mapa e progressão | Próxima |
 | 3 | Fase 5: falência, vitória e polimento | Planejada |
 
 Fora do MVP: contas e saves na nuvem, multiplayer online, executivos-carta, M&A, bolsa e IPO, bots com IA, novos setores e expansão internacional.

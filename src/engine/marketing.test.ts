@@ -24,18 +24,18 @@ describe("Marketing", () => {
       { id: "eventos" as const, startedDay: 3, endsDay: 8 },
       { id: "tv" as const, startedDay: 20, endsDay: 35 },
     ];
-    expect(campaignDemandBoost(active, 5)).toBeCloseTo(0.08 + 0.12, 5);
-    expect(campaignReputationToday(active, 5)).toBeCloseTo(4 / 10 + 6 / 5, 5);
+    expect(campaignDemandBoost(active, 5)).toBeCloseTo(0.1 + 0.12, 5);
+    expect(campaignReputationToday(active, 5)).toBeCloseTo(5 / 10 + 7 / 5, 5);
     expect(campaignMoraleToday(active, 5)).toBeCloseTo(3 / 5, 5);
     expect(campaignDemandBoost(active, 15)).toBe(0);
     expect(campaignDemandBoost(active, 40)).toBe(0);
   });
 
   it("reputação de equilíbrio depende da qualidade, do atendimento e da marca", () => {
-    expect(reputationTarget({ quality: 72, service: 1, brandBase: 0 })).toBeCloseTo(32.8, 5);
-    expect(reputationTarget({ quality: 90, service: 2, brandBase: 0 })).toBeCloseTo(44, 5);
-    expect(reputationTarget({ quality: 80, service: 1, brandBase: 40 })).toBeCloseTo(76, 5);
-    expect(reputationTarget({ quality: 10, service: 0, brandBase: 0 })).toBe(5);
+    expect(reputationTarget({ quality: 72, service: 1, brandBase: 0 })).toBeCloseTo(48.8, 5);
+    expect(reputationTarget({ quality: 90, service: 2, brandBase: 0 })).toBeCloseTo(60, 5);
+    expect(reputationTarget({ quality: 80, service: 1, brandBase: 40 })).toBeCloseTo(92, 5);
+    expect(reputationTarget({ quality: 10, service: 0, brandBase: 0 })).toBe(20);
   });
 
   it("reputação caminha para o alvo, soma campanhas e desconta o esquecimento", () => {

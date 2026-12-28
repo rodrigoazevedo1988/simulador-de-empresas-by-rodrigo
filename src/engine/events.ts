@@ -3,6 +3,7 @@
 
 import { money } from "@/config/game";
 import {
+  EVENT_CASH_SCALE,
   eventById,
   eventCatalog,
   type Effect,
@@ -118,7 +119,9 @@ export function applyEffects(state: GameData, effects: Effect[]): GameData {
   let next = state;
   for (const effect of effects) {
     const scale = (value: number) => (value < 0 ? value * severity : value);
-    if (effect.cashMonths) next = { ...next, cash: next.cash + scale(effect.cashMonths) * revenue };
+    if (effect.cashMonths) {
+      next = { ...next, cash: next.cash + scale(effect.cashMonths) * EVENT_CASH_SCALE * revenue };
+    }
     if (effect.reputation) {
       next = { ...next, reputation: clamp(next.reputation + scale(effect.reputation), 0, 100) };
     }
@@ -176,15 +179,18 @@ function line(value: number, text: string): PreviewLine {
 
 export function previewEffects(state: GameData, effects: Effect[]): PreviewLine[] {
   const revenue = monthlyRevenue(state);
+  const severity = state.company ? rulesFor(state.company.difficulty).severity : 1;
+  const scale = (value: number) => (value < 0 ? value * severity : value);
   const lines: PreviewLine[] = [];
   for (const effect of effects) {
     if (effect.cashMonths) {
-      const value = effect.cashMonths * revenue;
+      const value = scale(effect.cashMonths) * EVENT_CASH_SCALE * revenue;
       lines.push(line(value, `${value > 0 ? "+" : "−"}${cashLabel(Math.abs(value))} caixa`));
     }
     if (effect.reputation)
-      lines.push(line(effect.reputation, signed(effect.reputation, "reputação")));
-    if (effect.morale) lines.push(line(effect.morale, signed(effect.morale, "moral")));
+      lines.push(line(scale(effect.reputation), signed(scale(effect.reputation), "reputação")));
+    if (effect.morale)
+      lines.push(line(scale(effect.morale), signed(scale(effect.morale), "moral")));
     if (effect.quality) lines.push(line(effect.quality, signed(effect.quality, "qualidade")));
     if (effect.wage) lines.push(line(effect.wage, `salários ${pct(effect.wage)}`));
     if (effect.equity) lines.push(line(-effect.equity, `−${effect.equity}% da empresa`));
@@ -268,7 +274,7 @@ export function spawnEvent(state: GameData, eventId: string, minute: number): Ga
     eventId,
     day: state.day,
     minute,
-    expiresDay: event.expiryDays ? state.day + event.expiryDays : null,
+    expiresDay: state.day + (event.expiryDays ?? 5),
     status: "agendado",
     choiceId: null,
     resolvedDay: null,
@@ -453,7 +459,7 @@ export function expireEvents(state: GameData): GameData {
   for (const instance of expired) {
     const event = eventById(instance.eventId);
     if (!event) continue;
-    next = applyEffects(next, event.ignore ?? [{ reputation: -1 }]);
+    next = applyEffects(next, event.ignore ?? [{ reputation: -2 }]);
     next = {
       ...next,
       events: next.events.map((item) =>

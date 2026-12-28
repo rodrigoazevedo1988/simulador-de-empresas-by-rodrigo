@@ -111,6 +111,12 @@ export type GameEvent = {
 
 const none: Effect[] = [];
 
+/**
+ * Os valores de caixa do catálogo são escritos para leitura fácil (0,5 = meio mês de receita)
+ * e multiplicados por esta escala, para que um evento não valha meses de lucro líquido.
+ */
+export const EVENT_CASH_SCALE = 0.6;
+
 export const eventCatalog: GameEvent[] = [
   // ------------------------------------------------------------------ gerais
   {
@@ -129,7 +135,7 @@ export const eventCatalog: GameEvent[] = [
         hint: "Margem menor, cliente satisfeito e operação apertada.",
         risk: "baixo",
         effects: [
-          { cashMonths: 0.55, reputation: 2 },
+          { cashMonths: 0.4, reputation: 2 },
           { modifier: { days: 10, label: "Pedido grande em andamento", capacityPct: -0.15 } },
         ],
       },
@@ -138,7 +144,7 @@ export const eventCatalog: GameEvent[] = [
         label: "Aceitar pelo preço cheio",
         hint: "Mais receita, com risco de atraso e reclamação.",
         risk: "alto",
-        effects: [{ cashMonths: 0.7, reputation: -2 }],
+        effects: [{ cashMonths: 0.5, reputation: -2 }],
         later: [
           {
             inDays: 5,
@@ -160,7 +166,7 @@ export const eventCatalog: GameEvent[] = [
         id: "metade",
         label: "Negociar metade do volume",
         risk: "baixo",
-        effects: [{ cashMonths: 0.3, reputation: 1 }],
+        effects: [{ cashMonths: 0.2, reputation: 1 }],
       },
       {
         id: "recusar",
@@ -211,7 +217,7 @@ export const eventCatalog: GameEvent[] = [
         label: "Fechar a parceria",
         risk: "baixo",
         effects: [
-          { cashMonths: 0.25, reputation: 1 },
+          { cashMonths: 0.2, reputation: 1 },
           { modifier: { days: 30, label: "Parceria comercial", demandPct: 0.12 } },
         ],
       },
@@ -232,13 +238,13 @@ export const eventCatalog: GameEvent[] = [
         id: "desconto",
         label: "Renovar com desconto",
         risk: "baixo",
-        effects: [{ cashMonths: 1.2, reputation: 1 }],
+        effects: [{ cashMonths: 0.8, reputation: 1 }],
       },
       {
         id: "cheio",
         label: "Renovar pelo preço cheio",
         risk: "médio",
-        effects: [{ cashMonths: 0.8, reputation: -2 }],
+        effects: [{ cashMonths: 0.6, reputation: -2 }],
         later: [{ inDays: 8, chance: 0.4, effects: [{ reputation: -2 }] }],
       },
       { id: "recusar", label: "Não renovar", effects: none },
@@ -264,7 +270,7 @@ export const eventCatalog: GameEvent[] = [
             inDays: 6,
             chance: 0.7,
             effects: [
-              { cashMonths: 0.35 },
+              { cashMonths: 0.3 },
               {
                 mail: {
                   sender: "Finanças",
@@ -280,14 +286,14 @@ export const eventCatalog: GameEvent[] = [
         id: "renegociar",
         label: "Renegociar em parcelas",
         risk: "baixo",
-        effects: [{ cashMonths: 0.15, reputation: 1 }],
+        effects: [{ cashMonths: 0.12, reputation: 1 }],
       },
       {
         id: "esperar",
         label: "Esperar mais alguns dias",
         risk: "médio",
         effects: none,
-        later: [{ inDays: 10, chance: 0.4, effects: [{ cashMonths: 0.3 }] }],
+        later: [{ inDays: 10, chance: 0.4, effects: [{ cashMonths: 0.25 }] }],
       },
     ],
   },
@@ -306,13 +312,13 @@ export const eventCatalog: GameEvent[] = [
         label: "Aceitar o aporte",
         hint: "Caixa folgado, menos da empresa é sua.",
         risk: "baixo",
-        effects: [{ cashMonths: 3, equity: 15, morale: 3 }],
+        effects: [{ cashMonths: 1.5, equity: 15, morale: 3 }],
       },
       {
         id: "contra",
         label: "Fazer contra-proposta",
         risk: "médio",
-        effects: [{ cashMonths: 1.2, equity: 6 }],
+        effects: [{ cashMonths: 0.8, equity: 6 }],
         later: [
           {
             inDays: 5,
@@ -366,12 +372,12 @@ export const eventCatalog: GameEvent[] = [
         id: "pegar",
         label: "Pegar o crédito",
         risk: "médio",
-        effects: [{ cashMonths: 0.8 }],
+        effects: [{ cashMonths: 0.6 }],
         later: [
           {
             inDays: 30,
             effects: [
-              { cashMonths: -0.9 },
+              { cashMonths: -0.7 },
               {
                 mail: {
                   sender: "Banco",
@@ -892,7 +898,7 @@ export const eventCatalog: GameEvent[] = [
             inDays: 14,
             chance: 0.6,
             effects: [
-              { cashMonths: 1.5, reputation: 3 },
+              { cashMonths: 1.0, reputation: 3 },
               {
                 mail: {
                   sender: "Governo",
@@ -964,7 +970,7 @@ export const eventCatalog: GameEvent[] = [
         id: "aderir",
         label: "Aderir ao programa",
         risk: "baixo",
-        effects: [{ cashMonths: 0.4, morale: 2 }],
+        effects: [{ cashMonths: 0.3, morale: 2 }],
       },
       { id: "nao", label: "Não aderir", effects: none },
     ],
@@ -1074,13 +1080,13 @@ export const eventCatalog: GameEvent[] = [
         id: "aceitar",
         label: "Aceitar a rodada",
         risk: "baixo",
-        effects: [{ cashMonths: 4, equity: 20 }],
+        effects: [{ cashMonths: 2, equity: 20 }],
       },
       {
         id: "anjo",
         label: "Buscar um investidor-anjo",
         risk: "médio",
-        effects: [{ cashMonths: 1.5, equity: 8 }],
+        effects: [{ cashMonths: 1, equity: 8 }],
       },
       { id: "recusar", label: "Recusar", risk: "baixo", effects: [{ morale: 2 }] },
     ],
@@ -1747,7 +1753,7 @@ export const eventCatalog: GameEvent[] = [
         label: "Aceitar o pedido",
         risk: "médio",
         effects: [
-          { cashMonths: 1 },
+          { cashMonths: 0.7 },
           { modifier: { days: 20, label: "Pedido de exportação", capacityPct: -0.15 } },
         ],
         later: [{ inDays: 25, chance: 0.4, effects: [{ reputation: 4 }] }],
@@ -1845,8 +1851,8 @@ export const eventCatalog: GameEvent[] = [
         id: "caixa",
         label: "Reforçar o caixa agora",
         risk: "médio",
-        effects: [{ selic: 0.0075, cashMonths: 0.5 }],
-        later: [{ inDays: 30, effects: [{ cashMonths: -0.6 }] }],
+        effects: [{ selic: 0.0075, cashMonths: 0.4 }],
+        later: [{ inDays: 30, effects: [{ cashMonths: -0.5 }] }],
       },
     ],
   },
@@ -1865,8 +1871,8 @@ export const eventCatalog: GameEvent[] = [
         id: "investir",
         label: "Tomar crédito para investir",
         risk: "médio",
-        effects: [{ selic: -0.005, cashMonths: 0.6 }],
-        later: [{ inDays: 60, effects: [{ cashMonths: -0.7 }] }],
+        effects: [{ selic: -0.005, cashMonths: 0.5 }],
+        later: [{ inDays: 60, effects: [{ cashMonths: -0.6 }] }],
       },
       { id: "manter", label: "Manter o caixa", risk: "baixo", effects: [{ selic: -0.005 }] },
     ],
@@ -1972,7 +1978,7 @@ export const eventCatalog: GameEvent[] = [
         label: "Investir na recuperação",
         risk: "baixo",
         effects: [
-          { cashMonths: -0.3 },
+          { cashMonths: -0.2 },
           { modifier: { days: 30, label: "Recuperação", demandPct: 0.12 } },
         ],
       },

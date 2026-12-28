@@ -182,6 +182,7 @@ const monthStatementSchema: z.ZodType<MonthStatement> = z.object({
   payroll: z.number(),
   rent: z.number(),
   utilities: z.number(),
+  overhead: z.number().optional(),
   taxes: z.number(),
   interest: z.number(),
   principal: z.number(),

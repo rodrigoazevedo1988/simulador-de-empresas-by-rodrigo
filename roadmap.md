@@ -26,16 +26,17 @@
 - [x] Seletores por fatia no store: só o relógio e a barra de progresso mudam a cada quadro.
 - [x] Textos sem menção a fases e ícone de animações corrigido.
 
-## Onda 1 — Fase 3: eventos, equipe e marketing — próxima
-- [ ] Sistema de eventos (aleatório, sazonal, condição e cadeia) com 2–4 escolhas, prévia de impacto, prazos e consequências atrasadas.
-- [ ] Catálogo de 40–60 eventos (gerais, por setor e macroeconômicos).
-- [ ] "Pular até o próximo evento", pausa automática em crises e notificações flutuantes no escritório.
-- [ ] RH completo: contratar/demitir por área, moral e produtividade, reação no escritório.
-- [ ] Marketing completo: campanhas pagas, reputação dinâmica e reflexo visual.
-- [ ] Atmosfera reativa do escritório (calmo, alerta, crise).
-- [ ] Rebalanceamento do loop central: hoje a empresa cresce sem decisões; em Carreira o jogo passivo deve estagnar e em Hardcore deve levar à falência.
+## Onda 1 — Fase 3: eventos, equipe e marketing — concluída
+- [x] Sistema de eventos (aleatório, sazonal, condição e cadeia) com 2–4 escolhas, prévia de impacto, prazos e consequências atrasadas.
+- [x] Catálogo de 60 eventos (gerais, por setor, macroeconômicos e em cadeia).
+- [x] "Pular até o próximo evento", pausa automática em crises e notificações flutuantes no escritório.
+- [x] RH completo: contratar/demitir por área, nível salarial, moral, produtividade, risco de saída e reação no escritório.
+- [x] Marketing completo: campanhas pagas, reputação dinâmica e reflexo visual.
+- [x] Atmosfera reativa do escritório (calmo, alerta, crise).
+- [x] Rebalanceamento do loop central: em Carreira o jogo passivo estagna, em Hardcore leva à falência e em Arcade se sustenta (testes de um ano nos quatro setores).
+- [x] Macroeconomia dinâmica (Selic, inflação e câmbio) e concorrência crescente no lugar do índice fixo.
 
-## Onda 2 — Fase 4: concorrência, mapa e progressão
+## Onda 2 — Fase 4: concorrência, mapa e progressão — próxima
 - [ ] 3–5 bots com personalidade, notícias, e-mails e ranking.
 - [ ] Mapa interativo com heatmap de demanda, pins e filiais (aluguel ou compra).
 - [ ] Progressão de fases (Garagem → Startup → PME → Grande Empresa) com mudança visual.
