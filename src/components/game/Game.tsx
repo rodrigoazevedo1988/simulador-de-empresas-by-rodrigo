@@ -559,6 +559,7 @@ export function Game({ onHome }: { onHome: () => void }) {
               morale={morale}
               atmosphere={level}
               campaign={campaign ? campaignById(campaign).name : null}
+              day={day}
               minute={minuteBucket}
               team={team}
               sectorMetrics={sectorMetrics}
@@ -575,6 +576,7 @@ export function Game({ onHome }: { onHome: () => void }) {
             {selectedArea && sectorMetrics && (
               <SectorPanel
                 area={selectedArea}
+                day={day}
                 metrics={sectorMetrics[selectedArea]}
                 people={team.people.filter((p) => p.area === selectedArea)}
                 isRealCompany={Boolean(real)}

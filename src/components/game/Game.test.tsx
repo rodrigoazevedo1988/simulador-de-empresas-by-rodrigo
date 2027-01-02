@@ -91,4 +91,48 @@ describe("Tela do escritório", () => {
     expect(useGame.getState().stats.talks).toBe(1);
     expect(useGame.getState().achievements).toContain("primeira-conversa");
   });
+
+  it("exibe distintivo visual de férias na maquete isométrica, no andar da sede e no painel do setor", () => {
+    const state = useGame.getState();
+    const target = state.team.people[0]!;
+    useGame.setState({
+      day: 10,
+      team: {
+        ...state.team,
+        people: state.team.people.map((p) =>
+          p.id === target.id ? { ...p, vacationUntilDay: 14 } : p,
+        ),
+      },
+    });
+
+    const { rerender } = render(<Game onHome={() => {}} />);
+
+    const badge = screen.getByTestId("person-vacation-badge");
+    expect(badge).toHaveTextContent("FÉRIAS · 5d");
+
+    const personButton = screen.getByRole("button", {
+      name: new RegExp(`${target.name}.*Em férias \\(5d\\)`),
+    });
+    fireEvent.mouseEnter(personButton);
+    expect(screen.getByText(/· Em férias \(5d\)/)).toBeInTheDocument();
+
+    act(() => {
+      useGame.setState({ phase: "grande" });
+    });
+    rerender(<Game onHome={() => {}} />);
+
+    expect(screen.getByTestId("floor-vacation-badge")).toHaveTextContent("1 EM FÉRIAS");
+
+    const floorKey =
+      target.area === "dev"
+        ? "1"
+        : target.area === "comercial"
+          ? "2"
+          : target.area === "ops"
+            ? "3"
+            : "4";
+    fireEvent.keyDown(window, { key: floorKey });
+    expect(screen.getByTestId("sector-panel")).toHaveTextContent("Em férias (5d)");
+    expect(screen.getByTestId("person-vacation-badge")).toHaveTextContent("FÉRIAS · 5d");
+  });
 });

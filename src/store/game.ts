@@ -51,6 +51,19 @@ import {
   type Branch,
 } from "@/engine/branches";
 import {
+  buybackQuote,
+  computeMonthlyDividend,
+  createIpoState,
+  emptyCapitalState,
+  ipoReadiness,
+  monthlyTreasuryYield,
+  normalizeTicker,
+  stepPublicStock,
+  vcRoundOffers,
+  type DividendPolicy,
+  type VcRoundId,
+} from "@/engine/capital";
+import {
   boardReview,
   weeklyReport,
   yearReview,
@@ -58,6 +71,7 @@ import {
   type WeekReport,
   type YearReview,
 } from "@/engine/cycles";
+import { buildCurrentMonthProjection, type DrePeriod } from "@/engine/dre";
 import {
   capacityFor,
   capacityUpgradeCost,
@@ -258,6 +272,12 @@ export type GameState = GameData & {
   closeBranch: (id: number) => void;
   /** Reorganiza a empresa depois da falência, quando a falência não é permanente. */
   reorganize: () => void;
+  investTreasury: (amount: number) => void;
+  redeemTreasury: (amount: number) => void;
+  raiseVcRound: (roundId: VcRoundId) => void;
+  launchIpo: (ticker?: string) => void;
+  setDividendPolicy: (policy: DividendPolicy) => void;
+  buybackShares: (pct: number) => void;
   closeDialog: (dialog: "week" | "board" | "year" | "phase" | "recovery") => void;
 };
 
@@ -468,6 +488,25 @@ export function projectedCash(state: GameData): number {
     loans: state.loans,
     month: state.month,
     history: state.history,
+    team: state.team,
+    macro: state.macro,
+    branchRent: branchRents(company, state.branches, state.macro.index),
+    taxMultiplier: taxMultiplierFor(state),
+  });
+}
+
+/** Projeção completa do DRE do mês em andamento, com aluguel de filiais e carga tributária efetiva. */
+export function projectedDre(state: GameData): DrePeriod | null {
+  const company = state.company;
+  if (!company) return null;
+  return buildCurrentMonthProjection({
+    company,
+    day: state.day,
+    cash: state.cash,
+    loans: state.loans,
+    month: state.month,
+    history: state.history,
+    today: state.today,
     team: state.team,
     macro: state.macro,
     branchRent: branchRents(company, state.branches, state.macro.index),
@@ -938,7 +977,7 @@ function endOfDay(state: GameData, result: DayResult, notices: NoticeDraft[]): G
   return next;
 }
 
-function completeDay(state: GameData): Step {
+function completeDay(state: GameData, liveMarket?: LiveMarketSnapshot): Step {
   const company = state.company;
   const notices: NoticeDraft[] = [];
   const unlockedAchievements: string[] = [];
@@ -966,36 +1005,80 @@ function completeDay(state: GameData): Step {
       branchRent: branchRents(company, next.branches, next.macro.index),
       taxMultiplier: taxMultiplierFor(next),
     });
-    monthClose = closing.statement;
+    const treasuryYield = monthlyTreasuryYield(next.capital.treasuryBalance, next.macro.selic);
+    const dividendPayout = computeMonthlyDividend({
+      ipo: next.capital.ipo,
+      netResult: closing.statement.netResult,
+      cashAvailable: closing.cashAfter + treasuryYield,
+    });
+    const cashAfterCapital = closing.cashAfter + treasuryYield - dividendPayout;
+    const nextCapital = {
+      ...next.capital,
+      treasuryYieldTotal: next.capital.treasuryYieldTotal + treasuryYield,
+      lastTreasuryYield: treasuryYield,
+      ipo: next.capital.ipo
+        ? {
+            ...next.capital.ipo,
+            totalDividendsPaid: next.capital.ipo.totalDividendsPaid + dividendPayout,
+          }
+        : null,
+    };
+    const finalStatement =
+      treasuryYield > 0 || dividendPayout > 0
+        ? { ...closing.statement, cashAfter: cashAfterCapital }
+        : closing.statement;
+    monthClose = finalStatement;
     next = {
       ...next,
-      cash: closing.cashAfter,
+      cash: cashAfterCapital,
       loans: closing.loans,
       macro: closing.macro,
-      lastStatement: closing.statement,
+      capital: nextCapital,
+      reputation: dividendPayout > 0 ? Math.min(100, next.reputation + 1) : next.reputation,
+      lastStatement: finalStatement,
+      statements: [
+        ...next.statements.filter((item) => item.month !== finalStatement.month),
+        finalStatement,
+      ].slice(-36),
       month: { revenue: 0, variableCosts: 0 },
       monthly: [
         ...next.monthly,
         {
-          month: closing.statement.month,
-          revenue: closing.statement.revenue,
-          result: closing.statement.netResult,
+          month: finalStatement.month,
+          revenue: finalStatement.revenue,
+          result: finalStatement.netResult,
         },
       ].slice(-36),
-      profitableMonths: closing.statement.netResult > 0 ? next.profitableMonths + 1 : 0,
+      profitableMonths: finalStatement.netResult > 0 ? next.profitableMonths + 1 : 0,
     };
+    if (treasuryYield > 0) {
+      next = pushLog(
+        next,
+        "finance",
+        `Tesouraria Selic rendeu +${money(treasuryYield)} no fechamento`,
+        END,
+      );
+    }
+    if (dividendPayout > 0 && next.capital.ipo) {
+      next = pushLog(
+        next,
+        "finance",
+        `Dividendos distribuídos (${next.capital.ipo.ticker}): −${money(dividendPayout)}`,
+        END,
+      );
+    }
     next = pushLog(
       next,
       "finance",
-      `Fechamento mensal: resultado ${money(closing.statement.netResult)}`,
+      `Fechamento mensal: resultado ${money(finalStatement.netResult)}`,
       END,
     );
     next = pushMail(
       next,
       {
         sender: "Finanças",
-        subject: `DRE do mês ${closing.statement.month} disponível`,
-        body: `Receita de ${money(closing.statement.revenue)}, resultado líquido de ${money(closing.statement.netResult)} e caixa final de ${money(closing.statement.cashAfter)}. Abra o Finanças para ver o demonstrativo completo.`,
+        subject: `DRE do mês ${finalStatement.month} disponível`,
+        body: `Receita de ${money(finalStatement.revenue)}, resultado líquido de ${money(finalStatement.netResult)} e caixa final de ${money(finalStatement.cashAfter)}.${treasuryYield > 0 ? ` A tesouraria rendeu +${money(treasuryYield)}.` : ""}${dividendPayout > 0 ? ` Dividendos distribuídos aos acionistas: ${money(dividendPayout)}.` : ""} Abra o Finanças para ver o demonstrativo completo.`,
       },
       { kind: "finance" },
     );
@@ -1158,6 +1241,22 @@ function completeDay(state: GameData): Step {
     ...next,
     valuationHistory: [...next.valuationHistory, { day, value: valuation }].slice(-90),
   };
+  if (next.capital.ipo) {
+    const stockStep = stepPublicStock({
+      ipo: next.capital.ipo,
+      day,
+      valuation,
+      treasuryBalance: next.capital.treasuryBalance,
+      reputation: next.reputation,
+      ibovespaChangePct: liveMarket?.ibovChangePct ?? 0,
+      rng: next.rng,
+    });
+    next = {
+      ...next,
+      capital: { ...next.capital, ipo: stockStep.ipo },
+      rng: stockStep.rng,
+    };
+  }
   if (next.cash < 0 && !next.stats.wasNegative)
     next = { ...next, stats: { ...next.stats, wasNegative: true } };
 
@@ -1302,7 +1401,7 @@ function advanceState(
     .map((event) => event.minute);
   if (arrivals.length > 0) target = Math.min(target, Math.min(...arrivals));
   const delivery = deliver(simulateTo(state, target, liveMarket), liveMarket);
-  if (target >= END) return completeDay(delivery.state);
+  if (target >= END) return completeDay(delivery.state, liveMarket);
   if (delivery.crisis && state.company.autoPause)
     return { state: { ...delivery.state, speed: 0 }, notices: [] };
   return { state: delivery.state, notices: [] };
@@ -1503,6 +1602,7 @@ export const useGame = create<GameState>((set) => ({
   history: [],
   lastDay: null,
   lastStatement: null,
+  statements: [],
   logs: [],
   logId: 1,
   emails: [],
@@ -1556,6 +1656,7 @@ export const useGame = create<GameState>((set) => ({
   goalState: emptyGoalState(0),
   seed: 4821,
   marketTactics: emptyMarketTactics(),
+  capital: emptyCapitalState(),
   notices: [],
   noticeId: 1,
   moments: [],
@@ -1606,6 +1707,7 @@ export const useGame = create<GameState>((set) => ({
       history: [],
       lastDay: null,
       lastStatement: null,
+      statements: [],
       logs: [
         {
           id: 1,
@@ -1675,6 +1777,7 @@ export const useGame = create<GameState>((set) => ({
       goalState: emptyGoalState(real?.annualRevenue ?? 0),
       seed,
       marketTactics: emptyMarketTactics(),
+      capital: emptyCapitalState(),
       notices: [],
       noticeId: 1,
       moments: [],
@@ -1711,7 +1814,10 @@ export const useGame = create<GameState>((set) => ({
       if (!state.company || state.summary || isOver(state)) return state;
       return applyStep(
         state,
-        completeDay(deliver(simulateTo(state, END, state.liveMarket), state.liveMarket).state),
+        completeDay(
+          deliver(simulateTo(state, END, state.liveMarket), state.liveMarket).state,
+          state.liveMarket,
+        ),
       );
     }),
   next: () =>
@@ -2590,6 +2696,222 @@ export const useGame = create<GameState>((set) => ({
         { kind: "info" },
       );
       return pushLog(next, "info", "Empresa reorganizada após a falência");
+    }),
+  investTreasury: (amount) =>
+    set((state) => {
+      const company = state.company;
+      const clean = Math.floor(amount);
+      if (!company || clean < 1000 || state.cash < clean) return state;
+      const next: GameData = {
+        ...state,
+        cash: state.cash - clean,
+        capital: {
+          ...state.capital,
+          treasuryBalance: state.capital.treasuryBalance + clean,
+        },
+      };
+      return withUnlockedQueue(
+        state,
+        pushLog(next, "finance", `Tesouraria: aplicado ${money(clean)} em Tesouro Selic`),
+      );
+    }),
+  redeemTreasury: (amount) =>
+    set((state) => {
+      const company = state.company;
+      const clean = Math.min(state.capital.treasuryBalance, Math.floor(amount));
+      if (!company || clean <= 0) return state;
+      const next: GameData = {
+        ...state,
+        cash: state.cash + clean,
+        capital: {
+          ...state.capital,
+          treasuryBalance: Math.max(0, state.capital.treasuryBalance - clean),
+        },
+      };
+      return withUnlockedQueue(
+        state,
+        pushLog(next, "finance", `Tesouraria: resgatado ${money(clean)} para o caixa`),
+      );
+    }),
+  raiseVcRound: (roundId) =>
+    set((state) => {
+      const company = state.company;
+      if (!company) return state;
+      const valuation = companyValuation({
+        company,
+        history: state.history,
+        today: state.today,
+        loans: state.loans,
+        reputation: state.reputation,
+      });
+      const offer = vcRoundOffers({
+        day: state.day,
+        phase: state.phase,
+        valuation,
+        cumulativeRevenue: state.cumulativeRevenue,
+        equity: state.equity,
+        insolvencyLevel: state.insolvency.level,
+        capital: state.capital,
+      }).find((item) => item.id === roundId);
+      if (!offer || !offer.eligible) return state;
+
+      let next: GameData = {
+        ...state,
+        cash: state.cash + offer.raiseAmount,
+        equity: offer.nextEquity,
+        reputation: Math.min(100, state.reputation + 4),
+        stats: { ...state.stats, investments: state.stats.investments + 1 },
+        capital: {
+          ...state.capital,
+          rounds: [
+            ...state.capital.rounds,
+            {
+              id: offer.id,
+              name: offer.name,
+              investor: offer.investor,
+              day: state.day,
+              raised: offer.raiseAmount,
+              dilutionPct: offer.dilutionPct,
+              postMoney: offer.postMoney,
+            },
+          ],
+        },
+      };
+      next = addTimeline(
+        next,
+        "marco",
+        `${offer.name} captada`,
+        `${money(offer.raiseAmount)} com ${offer.investor} (${offer.dilutionPct}% de diluição · post-money ${money(offer.postMoney)}).`,
+      );
+      next = pushMail(
+        next,
+        {
+          sender: offer.investor,
+          subject: `Cheque da ${offer.name} na conta`,
+          body: `Assinatura concluída: ${money(offer.raiseAmount)} entraram no caixa da ${company.name} em avaliação post-money de ${money(offer.postMoney)}. Sua participação societária agora é de ${offer.nextEquity}%.`,
+        },
+        { kind: "finance" },
+      );
+      return withUnlockedQueue(
+        state,
+        pushLog(next, "finance", `${offer.name} concluída: +${money(offer.raiseAmount)} no caixa`),
+      );
+    }),
+  launchIpo: (tickerInput) =>
+    set((state) => {
+      const company = state.company;
+      if (!company) return state;
+      const valuation = companyValuation({
+        company,
+        history: state.history,
+        today: state.today,
+        loans: state.loans,
+        reputation: state.reputation,
+      });
+      const readiness = ipoReadiness({
+        company,
+        phase: state.phase,
+        valuation,
+        profitableMonths: state.profitableMonths,
+        cumulativeRevenue: state.cumulativeRevenue,
+        equity: state.equity,
+        insolvencyLevel: state.insolvency.level,
+        capital: state.capital,
+      });
+      if (!readiness.eligible) return state;
+
+      const ticker = normalizeTicker(tickerInput ?? "", company.name);
+      const ipo = createIpoState({
+        ticker,
+        day: state.day,
+        initialPrice: readiness.initialPrice,
+      });
+      let next: GameData = {
+        ...state,
+        cash: state.cash + readiness.proceeds,
+        equity: readiness.postIpoEquity,
+        reputation: Math.min(100, state.reputation + 10),
+        stats: { ...state.stats, investments: state.stats.investments + 1 },
+        capital: { ...state.capital, ipo },
+      };
+      next = addTimeline(
+        next,
+        "marco",
+        `IPO na B3 (${ticker})`,
+        `Abertura de capital a R$ ${ipo.ipoPrice.toFixed(2).replace(".", ",")}/ação captando ${money(readiness.proceeds)}.`,
+      );
+      next = pushMail(
+        next,
+        {
+          sender: "B3 · Novo Mercado",
+          subject: `Campainha tocada: ${ticker} estreia na Bolsa`,
+          body: `A ${company.name} abriu capital na B3 sob o código ${ticker} com oferta primária de ${money(readiness.proceeds)} e free float inicial de ${readiness.freeFloatPct}%. Agora a cotação acompanha seus resultados, reputação, política de dividendos e o humor do Ibovespa.`,
+        },
+        { kind: "finance" },
+      );
+      return withUnlockedQueue(
+        state,
+        pushLog(next, "finance", `IPO na B3 (${ticker}): +${money(readiness.proceeds)} no caixa`),
+      );
+    }),
+  setDividendPolicy: (policy) =>
+    set((state) => {
+      if (!state.company || !state.capital.ipo || state.capital.ipo.dividendPolicy === policy) {
+        return state;
+      }
+      const next: GameData = {
+        ...state,
+        capital: {
+          ...state.capital,
+          ipo: { ...state.capital.ipo, dividendPolicy: policy },
+        },
+      };
+      const label =
+        policy === 0 ? "0% (reinvestimento total)" : `${Math.round(policy * 100)}% do lucro`;
+      return pushLog(next, "finance", `Política de dividendos ajustada: ${label}`);
+    }),
+  buybackShares: (pct) =>
+    set((state) => {
+      const company = state.company;
+      if (!company || !state.capital.ipo) return state;
+      const quote = buybackQuote({
+        ipo: state.capital.ipo,
+        equity: state.equity,
+        cash: state.cash,
+        pct,
+      });
+      if (!quote || !quote.canAfford) return state;
+      const boostedPrice = Number((state.capital.ipo.sharePrice * 1.03).toFixed(2));
+      const nextIpo = {
+        ...state.capital.ipo,
+        sharePrice: boostedPrice,
+        freeFloatPct: quote.nextFreeFloatPct,
+        buybackSpent: state.capital.ipo.buybackSpent + quote.cost,
+        priceHistory: [
+          ...state.capital.ipo.priceHistory.filter((point) => point.day !== state.day),
+          { day: state.day, price: boostedPrice },
+        ].slice(-60),
+      };
+      let next: GameData = {
+        ...state,
+        cash: state.cash - quote.cost,
+        equity: quote.nextEquity,
+        capital: { ...state.capital, ipo: nextIpo },
+      };
+      next = addTimeline(
+        next,
+        "marco",
+        `Recompra de ações (${nextIpo.ticker})`,
+        `Recomprou ${quote.pct}% do free float por ${money(quote.cost)}, elevando controle para ${quote.nextEquity}%.`,
+      );
+      return withUnlockedQueue(
+        state,
+        pushLog(
+          next,
+          "finance",
+          `Recompra de ${quote.pct}% de ${nextIpo.ticker}: −${money(quote.cost)}`,
+        ),
+      );
     }),
   closeDialog: (dialog) =>
     set((state) =>

@@ -34,6 +34,7 @@ import {
   computePersonProductivity,
   personEffectiveWage,
   personSalary,
+  vacationDaysLeft,
 } from "@/engine/people";
 import { isOver, useGame } from "@/store/game";
 
@@ -82,6 +83,7 @@ export function PersonCard({ personId, onClose }: Props) {
     person.transferredUntilDay !== null && person.transferredUntilDay >= state.day
       ? person.transferredUntilDay - state.day + 1
       : 0;
+  const vacDays = vacationDaysLeft(person, state.day);
   const talkStatus = canTalkToPerson(state.team, person, state.day);
   const existingLeader = areaLeader(state.team, person.area);
   const blocked = state.summary || isOver(state);
@@ -167,7 +169,13 @@ export function PersonCard({ personId, onClose }: Props) {
           <div>
             <small>PRODUTIVIDADE</small>
             <strong>{productivity}%</strong>
-            <span>{adaptingDays > 0 ? `Adaptação (${adaptingDays}d)` : "Ritmo regular"}</span>
+            <span>
+              {vacDays > 0
+                ? `Em férias (${vacDays}d)`
+                : adaptingDays > 0
+                  ? `Adaptação (${adaptingDays}d)`
+                  : "Ritmo regular"}
+            </span>
           </div>
           <div>
             <small>SALÁRIO MENSAL</small>
@@ -198,6 +206,20 @@ export function PersonCard({ personId, onClose }: Props) {
               <span className="positive">+ {traitDetails[person.trait].upside}</span>
               <span className="negative">− {traitDetails[person.trait].downside}</span>
             </div>
+          </div>
+        )}
+
+        {vacDays > 0 && (
+          <div className="person-concern-box">
+            <strong>
+              Em férias remuneradas ({vacDays} {vacDays === 1 ? "dia restante" : "dias restantes"})
+            </strong>
+            <p>
+              {person.name} está descansando e não compõe a entrega do setor até o dia{" "}
+              {person.vacationUntilDay ?? state.day}. Retorna ao expediente no dia{" "}
+              {(person.vacationUntilDay ?? state.day) + 1}.
+            </p>
+            <small>Recuperação ativa de moral (+1,8 ponto por dia durante o descanso).</small>
           </div>
         )}
 

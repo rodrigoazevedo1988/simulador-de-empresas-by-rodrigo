@@ -11,10 +11,11 @@ import {
 import { money } from "@/config/game";
 import { compactMoney } from "@/config/realCompanies";
 import { areaById, roleLabels, type AreaId } from "@/config/team";
-import type { Person, SectorMetrics } from "@/engine/people";
+import { vacationDaysLeft, type Person, type SectorMetrics } from "@/engine/people";
 
 type Props = {
   area: AreaId;
+  day?: number;
   metrics: SectorMetrics;
   people: Person[];
   isRealCompany: boolean;
@@ -26,6 +27,7 @@ type Props = {
 
 export function SectorPanel({
   area,
+  day = 1,
   metrics,
   people,
   isRealCompany,
@@ -140,29 +142,35 @@ export function SectorPanel({
           <p className="sector-empty">Nenhuma pessoa alocada neste setor.</p>
         ) : (
           <div className="sector-people-list">
-            {sorted.slice(0, 10).map((person) => (
-              <button
-                key={person.id}
-                type="button"
-                className="sector-person-row"
-                onClick={() => onSelectPerson(person.id)}
-              >
-                <span className="sector-person-icon">
-                  {person.role === "lider" ? <Crown size={13} /> : <User size={13} />}
-                </span>
-                <div className="sector-person-meta">
-                  <strong>{person.name}</strong>
-                  <small>{person.isManager ? "Gestor do setor" : roleLabels[person.role]}</small>
-                </div>
-                <span
-                  className={`sector-person-morale ${
-                    person.morale < 40 ? "negative" : person.morale >= 70 ? "positive" : ""
-                  }`}
+            {sorted.slice(0, 10).map((person) => {
+              const vacDays = vacationDaysLeft(person, day);
+              return (
+                <button
+                  key={person.id}
+                  type="button"
+                  className="sector-person-row"
+                  onClick={() => onSelectPerson(person.id)}
                 >
-                  {Math.round(person.morale)}
-                </span>
-              </button>
-            ))}
+                  <span className="sector-person-icon">
+                    {person.role === "lider" ? <Crown size={13} /> : <User size={13} />}
+                  </span>
+                  <div className="sector-person-meta">
+                    <strong>{person.name}</strong>
+                    <small>
+                      {person.isManager ? "Gestor do setor" : roleLabels[person.role]}
+                      {vacDays > 0 ? ` · Em férias (${vacDays}d)` : ""}
+                    </small>
+                  </div>
+                  <span
+                    className={`sector-person-morale ${
+                      person.morale < 40 ? "negative" : person.morale >= 70 ? "positive" : ""
+                    }`}
+                  >
+                    {Math.round(person.morale)}
+                  </span>
+                </button>
+              );
+            })}
             {sorted.length > 10 && (
               <small className="sector-more-note">
                 +{sorted.length - 10} pessoas na janela Equipe

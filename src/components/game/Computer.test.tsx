@@ -74,4 +74,204 @@ describe("Computador da mesa", () => {
     fireEvent.click(screen.getByRole("button", { name: /Ana/ }));
     expect(picked).not.toBeNull();
   });
+
+  it("finanças: abre o modal de DRE mensal e alterna para o comparativo trimestral", () => {
+    useGame.setState({
+      day: 125,
+      statements: [
+        {
+          month: 1,
+          revenue: 50000,
+          variableCosts: 15000,
+          grossProfit: 35000,
+          payroll: 10000,
+          rent: 2500,
+          utilities: 1000,
+          overhead: 0,
+          taxes: 6000,
+          interest: 400,
+          principal: 1000,
+          netResult: 15100,
+          cashAfter: 64100,
+        },
+        {
+          month: 2,
+          revenue: 58000,
+          variableCosts: 17000,
+          grossProfit: 41000,
+          payroll: 10000,
+          rent: 2500,
+          utilities: 1000,
+          overhead: 0,
+          taxes: 6960,
+          interest: 380,
+          principal: 1000,
+          netResult: 20160,
+          cashAfter: 83260,
+        },
+        {
+          month: 3,
+          revenue: 66000,
+          variableCosts: 19000,
+          grossProfit: 47000,
+          payroll: 10000,
+          rent: 2500,
+          utilities: 1000,
+          overhead: 0,
+          taxes: 7920,
+          interest: 360,
+          principal: 1000,
+          netResult: 25220,
+          cashAfter: 107480,
+        },
+        {
+          month: 4,
+          revenue: 78000,
+          variableCosts: 22000,
+          grossProfit: 56000,
+          payroll: 12000,
+          rent: 2500,
+          utilities: 1000,
+          overhead: 0,
+          taxes: 9360,
+          interest: 340,
+          principal: 1000,
+          netResult: 30800,
+          cashAfter: 137280,
+        },
+      ],
+      lastStatement: {
+        month: 4,
+        revenue: 78000,
+        variableCosts: 22000,
+        grossProfit: 56000,
+        payroll: 12000,
+        rent: 2500,
+        utilities: 1000,
+        overhead: 0,
+        taxes: 9360,
+        interest: 340,
+        principal: 1000,
+        netResult: 30800,
+        cashAfter: 137280,
+      },
+    });
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Abrir Finanças" }));
+    fireEvent.click(screen.getByRole("button", { name: "DRE completo" }));
+
+    expect(screen.getByText("DRE — Empresa da tela")).toBeInTheDocument();
+    expect(screen.getByText("Receita bruta operacional")).toBeInTheDocument();
+    expect(screen.getByText("(=) Resultado operacional (EBIT)")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Comparativo trimestral" }));
+    expect(screen.getByText("Demonstrativo trimestral")).toBeInTheDocument();
+    expect(screen.getAllByText("T1 2026").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("T2 2026").length).toBeGreaterThanOrEqual(1);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Relatório executivo" }));
+    expect(screen.getByText("01. Síntese para o conselho")).toBeInTheDocument();
+    expect(screen.getByText("Destaques quantitativos")).toBeInTheDocument();
+    expect(screen.getByText("Pontos de atenção e recomendações")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Exportar HTML / PDF" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Baixar Markdown" })).toBeInTheDocument();
+  });
+
+  it("painel executivo e mercado de capitais: aplica na Tesouraria Selic e abre capital na B3", () => {
+    const strongDays = Array.from({ length: 15 }, (_, idx) => ({
+      day: idx + 1,
+      sales: 200,
+      demand: 200,
+      unmet: 0,
+      revenue: 25_000,
+      variableCosts: 6_000,
+      operatingResult: 19_000,
+      cashAfter: 500_000 + idx * 15_000,
+      monthClose: null,
+      byRegion: {},
+    }));
+    useGame.setState({
+      day: 70,
+      phase: "pme",
+      profitableMonths: 3,
+      cumulativeRevenue: 1_500_000,
+      cash: 200_000,
+      equity: 100,
+      reputation: 72,
+      history: strongDays,
+    });
+    open();
+
+    // Verifica o Painel Executivo na tela inicial do Computador
+    expect(screen.getByText(/PAINEL EXECUTIVO · DIA 70/)).toBeInTheDocument();
+    expect(screen.getByText("Pulso financeiro")).toBeInTheDocument();
+    expect(screen.getByText("Mercado de capitais")).toBeInTheDocument();
+
+    // Abre a janela de Capitais e aplica na Tesouraria Selic
+    fireEvent.click(screen.getByRole("button", { name: "Abrir Capitais" }));
+    expect(screen.getByText("Alocação de capital e expansão.")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: /Aplicar R\$/ })[0]!);
+    expect(useGame.getState().capital.treasuryBalance).toBeGreaterThan(0);
+
+    // Alterna para Rodadas VC e verifica Cap Table
+    fireEvent.click(screen.getByRole("tab", { name: /Rodadas VC/ }));
+    expect(screen.getByText("Quadro societário (Cap Table)")).toBeInTheDocument();
+
+    // Alterna para IPO na B3, define ticker e abre capital
+    fireEvent.click(screen.getByRole("tab", { name: "IPO na B3" }));
+    const tickerInput = screen.getByLabelText("Código na B3 (Ticker)");
+    fireEvent.change(tickerInput, { target: { value: "EMPR3" } });
+    fireEvent.click(screen.getByRole("button", { name: /Realizar IPO na B3 \(EMPR3\)/ }));
+
+    expect(useGame.getState().capital.ipo?.ticker).toBe("EMPR3");
+    expect(screen.getByText("Pregão B3 · EMPR3")).toBeInTheDocument();
+    expect(screen.getByText("Política de dividendos")).toBeInTheDocument();
+    expect(screen.getByText("Recompra de ações (Buyback)")).toBeInTheDocument();
+  });
+
+  it("e-mail de equipe: pedido de férias personalizado aprova férias e exibe status na janela Equipe", () => {
+    const first = useGame.getState().team.people[0]!;
+    useGame.setState((prev) => ({
+      day: 15,
+      minute: 600,
+      morale: 42,
+      team: {
+        ...prev.team,
+        people: prev.team.people.map((p) => (p.id === first.id ? { ...p, morale: 35 } : p)),
+      },
+    }));
+    const withEvent = spawnEvent(useGame.getState(), "equipe-ferias-desgaste", 600, first.id);
+    useGame.setState({ events: withEvent.events, eventId: withEvent.eventId });
+    useGame.getState().advance(1);
+
+    const mail = useGame.getState().emails.find((item) => item.eventId !== null);
+    expect(mail).toBeDefined();
+    let openedProfileId: number | null = null;
+    render(
+      <Computer
+        open
+        onClose={() => {}}
+        focus={{ window: "mail", mailId: mail?.id ?? null }}
+        onSelectPerson={(id) => {
+          openedProfileId = id;
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByRole("heading", { name: `${first.name} solicita férias por desgaste` }),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: new RegExp(`Abrir ficha de ${first.name}`) }),
+    );
+    expect(openedProfileId).toBe(first.id);
+
+    fireEvent.click(screen.getByRole("button", { name: /Aprovar 10 dias de férias remuneradas/ }));
+    expect(
+      screen.getByText(/Decisão registrada: Aprovar 10 dias de férias remuneradas/),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Equipe" }));
+    expect(screen.getByText(/Em férias \(10d\)/)).toBeInTheDocument();
+  });
 });

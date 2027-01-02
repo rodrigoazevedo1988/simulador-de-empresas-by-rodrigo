@@ -16,7 +16,7 @@ import {
 import { isEconomicEventId, pickEconomicEvent } from "@/config/economicEvents";
 import type { LiveMarketImpact } from "./liveMarket";
 import { compactMoney } from "@/config/realCompanies";
-import { areaById, WAGE_MAX, WAGE_MIN } from "@/config/team";
+import { areaById, roleLabels, WAGE_MAX, WAGE_MIN } from "@/config/team";
 import type { EventInstance, GameData, LogEntry, MailMessage } from "@/store/save";
 import { cityFor, economyFor, qualityFor, rulesFor } from "./economy";
 import { debtFor } from "./finance";
@@ -24,9 +24,18 @@ import { applyMacroChange } from "./macro";
 import { activeCampaigns } from "./marketing";
 import {
   addHeadcount,
+  applyPersonRaise,
+  companyMoraleFromPeople,
   computePersonProductivity,
+  grantPersonVacation,
+  isPersonOnVacation,
+  personSalary,
+  pickEmployeeForTeamRequest,
+  resignPerson,
+  shiftPersonMorale,
   syncPeopleWithHeadcount,
   totalPeople,
+  type TeamRequestKind,
 } from "./people";
 import { rngInt, rngNext } from "./rng";
 import { START, dayOfMonth, monthOf } from "./time";
@@ -37,6 +46,41 @@ export type ChoicePreview = {
   lines: PreviewLine[];
   later: Array<{ inDays: number; chance: number; lines: PreviewLine[]; followUp: boolean }>;
 };
+
+export const TEAM_REQUEST_KIND: Partial<Record<string, TeamRequestKind>> = {
+  "equipe-ferias-desgaste": "ferias-desgaste",
+  "equipe-ferias-planejadas": "ferias-planejadas",
+  "equipe-aumento-individual": "aumento-individual",
+  "equipe-aumento-merito": "aumento-merito",
+};
+
+/**
+ * Probabilidade diária de um pedido individual da equipe (férias ou aumento) disparar,
+ * modulada pela moral atual da empresa e da pessoa mais propensa a abrir o pedido.
+ */
+export function moraleRequestChance(eventId: string, state: GameData): number {
+  const kind = TEAM_REQUEST_KIND[eventId];
+  if (!kind || state.team.people.length === 0) return 0;
+  const available = state.team.people.filter((person) => !isPersonOnVacation(person, state.day));
+  if (available.length === 0) return 0;
+  const target = pickEmployeeForTeamRequest(state.team, kind, state.day, state.day + state.eventId);
+  if (!target) return 0;
+
+  if (kind === "ferias-desgaste") {
+    const lowMorale = Math.min(state.morale, target.morale);
+    return clamp(0.12 + Math.max(0, 60 - lowMorale) * 0.008, 0.12, 0.36);
+  }
+  if (kind === "aumento-individual") {
+    const lowMorale = Math.min(state.morale, target.morale);
+    return clamp(0.12 + Math.max(0, 65 - lowMorale) * 0.007, 0.12, 0.34);
+  }
+  if (kind === "ferias-planejadas") {
+    const highMorale = Math.max(state.morale, target.morale);
+    return clamp(0.1 + Math.max(0, highMorale - 60) * 0.004, 0.1, 0.22);
+  }
+  const highMorale = Math.max(state.morale, target.morale);
+  return clamp(0.1 + Math.max(0, highMorale - 65) * 0.004, 0.1, 0.22);
+}
 
 /** Receita mensal estimada: média dos últimos dias ou, no começo, a referência do setor. */
 export function monthlyRevenue(state: GameData): number {
@@ -119,7 +163,11 @@ export function pushMail(
 }
 
 /** Aplica efeitos imediatos e devolve o novo estado. Efeitos negativos pesam conforme a dificuldade. */
-export function applyEffects(state: GameData, effects: Effect[]): GameData {
+export function applyEffects(
+  state: GameData,
+  effects: Effect[],
+  targetPersonId: number | null = null,
+): GameData {
   if (!state.company || effects.length === 0) return state;
   const severity = rulesFor(state.company.difficulty).severity;
   const revenue = monthlyRevenue(state);
@@ -149,6 +197,7 @@ export function applyEffects(state: GameData, effects: Effect[]): GameData {
                   role: person.role,
                   morale,
                   transferredUntilDay: person.transferredUntilDay,
+                  vacationUntilDay: person.vacationUntilDay,
                   trait: person.trait,
                 },
                 next.day,
@@ -172,6 +221,85 @@ export function applyEffects(state: GameData, effects: Effect[]): GameData {
           wageLevel: clamp(next.team.wageLevel + effect.wage, WAGE_MIN, WAGE_MAX),
         },
       };
+    }
+    if (effect.personWage && targetPersonId !== null) {
+      const raised = applyPersonRaise(next.team, targetPersonId, effect.personWage, 0, next.day);
+      if (raised.person) {
+        next = { ...next, team: raised.team };
+        next = pushLog(
+          next,
+          "finance",
+          `Reajuste salarial individual de ${pct(effect.personWage)} para ${raised.person.name}.`,
+        );
+      }
+    }
+    if (effect.personVacationDays && targetPersonId !== null) {
+      const granted = grantPersonVacation(
+        next.team,
+        targetPersonId,
+        effect.personVacationDays,
+        next.day,
+        0,
+      );
+      if (granted.person) {
+        next = { ...next, team: granted.team };
+        next = pushLog(
+          next,
+          "info",
+          `${granted.person.name} (${areaById(granted.person.area).name}) entrou de férias por ${effect.personVacationDays} dias.`,
+        );
+      }
+    }
+    if (effect.personMorale && targetPersonId !== null) {
+      const delta = scale(effect.personMorale);
+      const shifted = shiftPersonMorale(next.team, targetPersonId, delta, next.day);
+      if (shifted.person) {
+        next = {
+          ...next,
+          team: shifted.team,
+          morale:
+            shifted.team.unit === 1
+              ? companyMoraleFromPeople(shifted.team, next.morale)
+              : next.morale,
+        };
+      }
+    }
+    if (effect.personQuit && targetPersonId !== null) {
+      const left = resignPerson(next.team, targetPersonId, next.day);
+      if (left.person) {
+        const areaName = areaById(left.person.area).name;
+        next = {
+          ...next,
+          team: left.team,
+          morale:
+            left.team.unit === 1 ? companyMoraleFromPeople(left.team, next.morale) : next.morale,
+        };
+        next = pushLog(
+          next,
+          "warning",
+          `${left.person.name} (${areaName}) pediu demissão após negativa no pedido.`,
+        );
+        next = pushMail(
+          next,
+          {
+            sender: "Recursos Humanos",
+            subject: `${left.person.name} pediu demissão`,
+            body: `${left.person.name} (${areaName}) formalizou o pedido de demissão hoje após não chegar a um acordo na solicitação recente. O posto ficou vago na área.`,
+          },
+          { kind: "warning", category: "equipe" },
+        );
+      } else if (next.team.unit > 1) {
+        next = { ...next, morale: clamp(next.morale - 3 * severity, 0, 100) };
+        next = pushMail(
+          next,
+          {
+            sender: "Recursos Humanos",
+            subject: "Aumento de rotatividade após negativa",
+            body: "A negativa recente repercutiu mal na liderança do setor e elevou a rotatividade na operação.",
+          },
+          { kind: "warning", category: "equipe" },
+        );
+      }
     }
     if (effect.equity) next = { ...next, equity: Math.max(0, next.equity - effect.equity) };
     if (effect.hire) {
@@ -222,10 +350,18 @@ function line(value: number, text: string): PreviewLine {
   return { label: text, tone: value > 0 ? "positive" : value < 0 ? "negative" : "neutral" };
 }
 
-export function previewEffects(state: GameData, effects: Effect[]): PreviewLine[] {
+export function previewEffects(
+  state: GameData,
+  effects: Effect[],
+  targetPersonId: number | null = null,
+): PreviewLine[] {
   const revenue = monthlyRevenue(state);
   const severity = state.company ? rulesFor(state.company.difficulty).severity : 1;
   const scale = (value: number) => (value < 0 ? value * severity : value);
+  const targetName =
+    targetPersonId !== null
+      ? state.team.people.find((person) => person.id === targetPersonId)?.name
+      : undefined;
   const lines: PreviewLine[] = [];
   for (const effect of effects) {
     if (effect.cashMonths) {
@@ -238,6 +374,40 @@ export function previewEffects(state: GameData, effects: Effect[]): PreviewLine[
       lines.push(line(scale(effect.morale), signed(scale(effect.morale), "moral")));
     if (effect.quality) lines.push(line(effect.quality, signed(effect.quality, "qualidade")));
     if (effect.wage) lines.push(line(effect.wage, `salários ${pct(effect.wage)}`));
+    if (effect.personWage) {
+      lines.push(
+        line(
+          -effect.personWage,
+          targetName
+            ? `salário de ${targetName} ${pct(effect.personWage)}`
+            : `salário individual ${pct(effect.personWage)}`,
+        ),
+      );
+    }
+    if (effect.personMorale) {
+      const delta = Math.round(scale(effect.personMorale));
+      lines.push(
+        line(
+          delta,
+          targetName ? signed(delta, `moral de ${targetName}`) : signed(delta, "moral individual"),
+        ),
+      );
+    }
+    if (effect.personVacationDays) {
+      lines.push(
+        line(
+          0,
+          targetName
+            ? `${targetName} em férias por ${effect.personVacationDays} dias`
+            : `férias de ${effect.personVacationDays} dias`,
+        ),
+      );
+    }
+    if (effect.personQuit) {
+      lines.push(
+        line(-1, targetName ? `${targetName} pede demissão` : "pedido de demissão na equipe"),
+      );
+    }
     if (effect.equity) lines.push(line(-effect.equity, `−${effect.equity}% da empresa`));
     if (effect.hire) {
       lines.push(line(1, `+${effect.hire.count} em ${areaById(effect.hire.area).name}`));
@@ -282,13 +452,17 @@ export function previewEffects(state: GameData, effects: Effect[]): PreviewLine[
   return lines;
 }
 
-export function previewChoice(state: GameData, choice: EventChoice): ChoicePreview {
+export function previewChoice(
+  state: GameData,
+  choice: EventChoice,
+  targetPersonId: number | null = null,
+): ChoicePreview {
   return {
-    lines: previewEffects(state, choice.effects),
+    lines: previewEffects(state, choice.effects, targetPersonId),
     later: (choice.later ?? []).map((delayed) => ({
       inDays: delayed.inDays,
       chance: delayed.chance ?? 1,
-      lines: previewEffects(state, delayed.effects),
+      lines: previewEffects(state, delayed.effects, targetPersonId),
       followUp: Boolean(delayed.followUp),
     })),
   };
@@ -311,7 +485,12 @@ function trimEvents(events: EventInstance[]): EventInstance[] {
   return [...open, ...closed.slice(-40)];
 }
 
-export function spawnEvent(state: GameData, eventId: string, minute: number): GameData {
+export function spawnEvent(
+  state: GameData,
+  eventId: string,
+  minute: number,
+  personId: number | null = null,
+): GameData {
   const event = eventById(eventId);
   if (!event || !state.company) return state;
   const instance: EventInstance = {
@@ -323,6 +502,7 @@ export function spawnEvent(state: GameData, eventId: string, minute: number): Ga
     status: "agendado",
     choiceId: null,
     resolvedDay: null,
+    personId,
   };
   return { ...state, events: [...state.events, instance], eventId: state.eventId + 1 };
 }
@@ -371,9 +551,13 @@ export function planDailyEvents(state: GameData, liveImpact?: LiveMarketImpact |
     if (spawned.length >= 2) break;
     if (event.trigger !== "condicao" || !event.when?.(ctx) || !eligible(state, event, ctx))
       continue;
+    const isTeamRequest = TEAM_REQUEST_KIND[event.id] !== undefined;
+    if (isTeamRequest && spawned.some((id) => TEAM_REQUEST_KIND[id] !== undefined)) continue;
+    const chance = isTeamRequest ? moraleRequestChance(event.id, state) : 0.45;
+    if (chance <= 0) continue;
     const roll = rngNext(rng);
     rng = roll.state;
-    if (roll.value < 0.45) spawned.push(event.id);
+    if (roll.value < chance) spawned.push(event.id);
   }
 
   let eventGap = Math.max(0, state.eventGap - 1);
@@ -439,6 +623,50 @@ export function planDailyEvents(state: GameData, liveImpact?: LiveMarketImpact |
   return next;
 }
 
+function formatTeamRequestMail(
+  state: GameData,
+  event: GameEvent,
+  kind: TeamRequestKind,
+  personId: number,
+): MailDraft {
+  const person = state.team.people.find((item) => item.id === personId);
+  if (!person || !state.company) {
+    return { sender: event.sender, subject: event.title, body: event.body };
+  }
+  const areaName = areaById(person.area).name;
+  const roleName = roleLabels[person.role];
+  const moraleNow = Math.round(person.morale);
+  const salaryNow = money(personSalary(state.company, state.team, person, state.macro.index));
+  const sender = `${person.name} · ${areaName}`;
+
+  if (kind === "ferias-desgaste") {
+    return {
+      sender,
+      subject: `${person.name} solicita férias por desgaste`,
+      body: `Oi, tudo bem? Aqui é ${person.name} (${roleName} em ${areaName}). O ritmo dos últimos dias pesou bastante — minha moral caiu para ${moraleNow}/100 e sinto que preciso de férias para recuperar o fôlego antes de perder rendimento.`,
+    };
+  }
+  if (kind === "ferias-planejadas") {
+    return {
+      sender,
+      subject: `${person.name} solicita férias programadas`,
+      body: `Olá! Aqui é ${person.name} (${roleName} em ${areaName}). O clima no setor está ótimo (minha moral está em ${moraleNow}/100) e as entregas seguem em dia; gostaria de tirar alguns dias de férias programadas para voltar com energia total.`,
+    };
+  }
+  if (kind === "aumento-individual") {
+    return {
+      sender,
+      subject: `${person.name} solicita aumento salarial`,
+      body: `Oi, preciso de uma conversa franca. Sou ${person.name} (${roleName} em ${areaName}), hoje recebo ${salaryNow}/mês e minha moral está em ${moraleNow}/100. Com a cobrança atual, gostaria de revisar meu salário individual para seguir motivado na casa.`,
+    };
+  }
+  return {
+    sender,
+    subject: `${person.name} pede aumento por mérito`,
+    body: `Olá! Aqui é ${person.name} (${roleName} em ${areaName}). Estou muito engajado com a fase da empresa (moral em ${moraleNow}/100, salário atual de ${salaryNow}/mês) e gostaria de solicitar um reajuste individual por mérito pelas entregas recentes.`,
+  };
+}
+
 /** Entrega os eventos agendados cujo horário já chegou. */
 export function deliverDue(
   state: GameData,
@@ -460,15 +688,45 @@ export function deliverDue(
   for (const instance of due) {
     const event = eventById(instance.eventId);
     if (!event) continue;
-    delivered.push({ ...instance, status: "pendente" });
+    const requestKind = TEAM_REQUEST_KIND[event.id];
+    let assignedPersonId = instance.personId ?? null;
+    if (requestKind && next.team.people.length > 0) {
+      const existing =
+        assignedPersonId !== null
+          ? next.team.people.find((person) => person.id === assignedPersonId)
+          : undefined;
+      const picked =
+        existing ??
+        pickEmployeeForTeamRequest(next.team, requestKind, next.day, instance.id + next.day);
+      if (picked) {
+        assignedPersonId = picked.id;
+        next = {
+          ...next,
+          events: next.events.map((item) =>
+            item.id === instance.id ? { ...item, personId: picked.id } : item,
+          ),
+        };
+      }
+    }
+
+    delivered.push({ ...instance, status: "pendente", personId: assignedPersonId });
     const kind: MailMessage["kind"] =
       event.category === "crise"
         ? "warning"
         : event.category === "proposta" || event.category === "macro"
           ? "finance"
           : "info";
+
+    let sender = event.sender;
+    let subject = event.title;
     let body = event.body;
-    if (event.category === "equipe" && next.team.people.length > 0) {
+
+    if (requestKind && assignedPersonId !== null) {
+      const personalized = formatTeamRequestMail(next, event, requestKind, assignedPersonId);
+      sender = personalized.sender;
+      subject = personalized.subject;
+      body = personalized.body;
+    } else if (event.category === "equipe" && next.team.people.length > 0) {
       const target = next.team.people[(instance.id + next.day) % next.team.people.length]!;
       const activeRival = next.bots.find((bot) => bot.active);
       if (event.id === "equipe-assedio-rival" && activeRival) {
@@ -482,10 +740,10 @@ export function deliverDue(
     }
     next = pushMail(
       next,
-      { sender: event.sender, subject: event.title, body },
+      { sender, subject, body },
       { kind, eventId: instance.id, category: event.category },
     );
-    next = pushLog(next, event.category === "crise" ? "warning" : "info", `Evento: ${event.title}`);
+    next = pushLog(next, event.category === "crise" ? "warning" : "info", `Evento: ${subject}`);
   }
   return { state: next, delivered };
 }
@@ -499,7 +757,8 @@ export function resolveEvent(state: GameData, instanceId: number, choiceId: stri
   if (choice.requiresCashMonths && state.cash < choice.requiresCashMonths * monthlyRevenue(state)) {
     return state;
   }
-  let next = applyEffects(state, choice.effects);
+  const targetPersonId = instance.personId ?? null;
+  let next = applyEffects(state, choice.effects, targetPersonId);
   const later = choice.later ?? [];
   if (later.length > 0) {
     next = {
@@ -513,6 +772,7 @@ export function resolveEvent(state: GameData, instanceId: number, choiceId: stri
           effects: delayed.effects,
           followUp: delayed.followUp ?? null,
           origin: event.id,
+          personId: targetPersonId,
         })),
       ],
       scheduledId: next.scheduledId + later.length,
@@ -541,7 +801,7 @@ export function expireEvents(state: GameData): GameData {
   for (const instance of expired) {
     const event = eventById(instance.eventId);
     if (!event) continue;
-    next = applyEffects(next, event.ignore ?? [{ reputation: -2 }]);
+    next = applyEffects(next, event.ignore ?? [{ reputation: -2 }], instance.personId ?? null);
     next = {
       ...next,
       events: next.events.map((item) =>
@@ -575,8 +835,8 @@ export function applyScheduled(state: GameData): GameData {
       next = pushLog(next, "info", `Nada se confirmou sobre: ${origin?.title ?? item.origin}`);
       continue;
     }
-    next = applyEffects(next, item.effects);
-    if (item.followUp) next = spawnEvent(next, item.followUp, START + 60);
+    next = applyEffects(next, item.effects, item.personId ?? null);
+    if (item.followUp) next = spawnEvent(next, item.followUp, START + 60, item.personId ?? null);
   }
   return next;
 }

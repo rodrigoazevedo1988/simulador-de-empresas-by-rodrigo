@@ -5,6 +5,7 @@ import { headquartersRegion } from "@/config/regions";
 import type { Bot, CounterCampaign, MarketIntel, MarketTacticsState } from "@/engine/bots";
 import { createBots, emptyMarketTactics } from "@/engine/bots";
 import type { Branch } from "@/engine/branches";
+import { emptyCapitalState, type CapitalState } from "@/engine/capital";
 import { normalizeChallengeSeed } from "@/engine/challenges";
 import type { MonthRecord } from "@/engine/cycles";
 import type { ProductState, RegionResult, TodayEconomy } from "@/engine/economy";
@@ -29,7 +30,7 @@ import type { Speed } from "@/engine/time";
 import { realCompanyById } from "@/config/realCompanies";
 
 export const SAVE_APP_ID = "simulador-de-empresas";
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 9;
 
 export type LogEntry = {
   id: number;
@@ -78,6 +79,8 @@ export type EventInstance = {
   status: EventStatus;
   choiceId: string | null;
   resolvedDay: number | null;
+  /** Funcionário envolvido no evento, quando aplicável (ex.: férias ou aumento individual). */
+  personId?: number | null | undefined;
 };
 
 export type ScheduledItem = {
@@ -87,6 +90,8 @@ export type ScheduledItem = {
   effects: Effect[];
   followUp: string | null;
   origin: string;
+  /** Funcionário envolvido na consequência agendada, quando aplicável. */
+  personId?: number | null | undefined;
 };
 
 export type EventRecord = { eventId: string; day: number; choiceId: string };
@@ -153,6 +158,8 @@ export type GameData = {
   history: DayResult[];
   lastDay: DayResult | null;
   lastStatement: MonthStatement | null;
+  /** Histórico completo de demonstrativos mensais (DRE) fechados — até 36 meses. */
+  statements: MonthStatement[];
   logs: LogEntry[];
   logId: number;
   emails: MailMessage[];
@@ -202,6 +209,8 @@ export type GameData = {
   seed: number;
   /** Inteligência competitiva, contra-ataques ativos e aquisições (M&A). */
   marketTactics: MarketTacticsState;
+  /** Mercado de capitais: tesouraria Selic, rodadas de VC e IPO na B3. */
+  capital: CapitalState;
 };
 
 // Cada schema é anotado com o tipo do motor: se um campo novo entrar no estado e não no
@@ -363,6 +372,7 @@ const personSchema: z.ZodType<Person> = z.object({
   lastTalkDay: z.number().nullable(),
   concern: personReasonSchema.nullable(),
   transferredUntilDay: z.number().nullable(),
+  vacationUntilDay: z.number().nullable().optional(),
   isManager: z.boolean(),
   trait: personTraitSchema.nullable(),
 });
@@ -418,6 +428,10 @@ const effectSchema = z
     morale: z.number().optional(),
     quality: z.number().optional(),
     wage: z.number().optional(),
+    personWage: z.number().optional(),
+    personMorale: z.number().optional(),
+    personVacationDays: z.number().optional(),
+    personQuit: z.boolean().optional(),
     equity: z.number().optional(),
     hire: z.object({ area: areaSchema, count: z.number() }).optional(),
     dismiss: z.object({ area: areaSchema, count: z.number() }).optional(),
@@ -444,6 +458,7 @@ const scheduledSchema: z.ZodType<ScheduledItem> = z.object({
   effects: z.array(effectSchema),
   followUp: z.string().nullable(),
   origin: z.string(),
+  personId: z.number().nullable().optional(),
 });
 
 const eventInstanceSchema: z.ZodType<EventInstance> = z.object({
@@ -455,6 +470,7 @@ const eventInstanceSchema: z.ZodType<EventInstance> = z.object({
   status: z.enum(["agendado", "pendente", "resolvido", "expirado"]),
   choiceId: z.string().nullable(),
   resolvedDay: z.number().nullable(),
+  personId: z.number().nullable().optional(),
 });
 
 const eventRecordSchema: z.ZodType<EventRecord> = z.object({
@@ -587,6 +603,42 @@ const valuationSchema: z.ZodType<ValuationPoint> = z.object({
   value: z.number(),
 });
 
+const vcRoundRecordSchema = z.object({
+  id: z.enum(["seed", "serie-a", "serie-b"]),
+  name: z.string(),
+  investor: z.string(),
+  day: z.number(),
+  raised: z.number(),
+  dilutionPct: z.number(),
+  postMoney: z.number(),
+});
+
+const sharePricePointSchema = z.object({
+  day: z.number(),
+  price: z.number(),
+});
+
+const ipoStateSchema = z.object({
+  ticker: z.string(),
+  ipoDay: z.number(),
+  ipoPrice: z.number(),
+  sharePrice: z.number(),
+  totalShares: z.number(),
+  freeFloatPct: z.number(),
+  dividendPolicy: z.union([z.literal(0), z.literal(0.25), z.literal(0.5)]),
+  totalDividendsPaid: z.number(),
+  buybackSpent: z.number(),
+  priceHistory: z.array(sharePricePointSchema),
+});
+
+const capitalSchema: z.ZodType<CapitalState> = z.object({
+  treasuryBalance: z.number(),
+  treasuryYieldTotal: z.number(),
+  lastTreasuryYield: z.number(),
+  rounds: z.array(vcRoundRecordSchema),
+  ipo: ipoStateSchema.nullable(),
+});
+
 const gameDataObject = z.object({
   company: companySchema.nullable(),
   day: z.number(),
@@ -604,6 +656,7 @@ const gameDataObject = z.object({
   history: z.array(dayResultSchema),
   lastDay: dayResultSchema.nullable(),
   lastStatement: monthStatementSchema.nullable(),
+  statements: z.array(monthStatementSchema),
   logs: z.array(logEntrySchema),
   logId: z.number(),
   emails: z.array(mailSchema),
@@ -646,6 +699,7 @@ const gameDataObject = z.object({
   goalState: goalStateSchema,
   seed: z.number(),
   marketTactics: marketTacticsSchema,
+  capital: capitalSchema,
 });
 
 export const gameDataSchema: z.ZodType<GameData> = gameDataObject;
@@ -852,12 +906,43 @@ function version7Defaults(state: Record<string, unknown>): Record<string, unknow
   return { cumulativeUnits, achievementDays };
 }
 
+/** Campos que entraram na versão 8: histórico completo de DREs mensais para comparativos trimestrais. */
+function version8Defaults(state: Record<string, unknown>): Record<string, unknown> {
+  if (Array.isArray(state["statements"])) {
+    return { statements: state["statements"] };
+  }
+  const map = new Map<number, MonthStatement>();
+  const history = Array.isArray(state["history"])
+    ? (state["history"] as Array<{ monthClose?: MonthStatement | null }>)
+    : [];
+  for (const item of history) {
+    if (item && item.monthClose && typeof item.monthClose.month === "number") {
+      map.set(item.monthClose.month, item.monthClose);
+    }
+  }
+  const last = state["lastStatement"] as MonthStatement | null | undefined;
+  if (last && typeof last.month === "number") {
+    map.set(last.month, last);
+  }
+  const statements = [...map.values()].sort((a, b) => a.month - b.month).slice(-36);
+  return { statements };
+}
+
+/** Campos que entraram na versão 9: tesouraria Selic, rodadas de VC e IPO na B3. */
+function version9Defaults(state: Record<string, unknown>): Record<string, unknown> {
+  if (state["capital"] && typeof state["capital"] === "object") {
+    return { capital: state["capital"] };
+  }
+  return { capital: emptyCapitalState() };
+}
+
 /**
  * Migra saves de versões anteriores para o formato atual. A versão 1 não tinha equipe,
  * macroeconomia nem eventos; a versão 2 não tinha bots, filiais, fases nem ciclos; a versão 3
  * não tinha insolvência nem metas; a versão 4 não tinha fichas individuais por setor; a versão 5
  * não tinha traços individuais, seed compartilhável nem ações de mercado/M&A; a versão 6 não tinha
- * unidades acumuladas nem metadados de dia por conquista.
+ * unidades acumuladas nem metadados de dia por conquista; a versão 7 não guardava o histórico
+ * completo de DREs mensais; a versão 8 não incluía tesouraria, rodadas VC nem IPO na B3.
  */
 export function migrateSave(raw: unknown): unknown {
   if (!raw || typeof raw !== "object") return raw;
@@ -908,5 +993,7 @@ export function migrateSave(raw: unknown): unknown {
   if (save.version < 5) state = { ...state, ...version5Defaults(state) };
   if (save.version < 6) state = { ...state, ...version6Defaults(state) };
   if (save.version < 7) state = { ...state, ...version7Defaults(state) };
+  if (save.version < 8) state = { ...state, ...version8Defaults(state) };
+  if (save.version < 9) state = { ...state, ...version9Defaults(state) };
   return { ...save, version: SAVE_VERSION, state };
 }

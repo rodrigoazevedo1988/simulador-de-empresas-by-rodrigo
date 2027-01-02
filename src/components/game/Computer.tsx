@@ -12,6 +12,7 @@ import {
   CircleDollarSign,
   Coins,
   Crown,
+  FileSpreadsheet,
   History,
   Landmark,
   Mail,
@@ -33,6 +34,8 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Slider } from "@/components/ui/slider";
+import { CapitalWindow } from "./CapitalWindow";
+import { DreModal } from "./DreModal";
 import { LiveLog } from "./LiveLog";
 import { HistoryWindow } from "./HistoryWindow";
 import { MapWindow } from "./MapWindow";
@@ -73,8 +76,9 @@ import {
   unitCostFor,
 } from "@/engine/economy";
 import { monthlyRevenue, pendingDecisions, previewChoice } from "@/engine/events";
+import { ipoReadiness, monthlyTreasuryYield, treasuryAnnualRate } from "@/engine/capital";
 import { companyValuation, debtFor, loanOptionsFor, payrollFor } from "@/engine/finance";
-import { creditLimit, maxCapacityLevel } from "@/engine/phases";
+import { creditLimit, maxCapacityLevel, phaseInfo } from "@/engine/phases";
 import { activeCampaigns, reputationTarget } from "@/engine/marketing";
 import {
   areaSalary,
@@ -82,14 +86,25 @@ import {
   staffingFor,
   totalPeople,
   turnoverChance,
+  vacationDaysLeft,
 } from "@/engine/people";
 import { clock } from "@/engine/time";
 
 export type WindowId =
-  "desktop" | "mail" | "finance" | "product" | "team" | "marketing" | "market" | "map" | "historia";
+  | "desktop"
+  | "mail"
+  | "finance"
+  | "capital"
+  | "product"
+  | "team"
+  | "marketing"
+  | "market"
+  | "map"
+  | "historia";
 const navItems: Array<{ id: Exclude<WindowId, "desktop">; label: string; icon: LucideIcon }> = [
   { id: "mail", label: "E-mail", icon: Mail },
   { id: "finance", label: "Finanças", icon: Wallet },
+  { id: "capital", label: "Capitais", icon: Landmark },
   { id: "product", label: "Produto", icon: Package },
   { id: "team", label: "Equipe", icon: Users },
   { id: "marketing", label: "Marketing", icon: Megaphone },
@@ -97,6 +112,18 @@ const navItems: Array<{ id: Exclude<WindowId, "desktop">; label: string; icon: L
   { id: "map", label: "Mapa", icon: MapIcon },
   { id: "historia", label: "História", icon: History },
 ];
+
+const navSubtitles: Record<Exclude<WindowId, "desktop">, string> = {
+  mail: "Caixa de entrada",
+  finance: "Caixa e DRE",
+  capital: "Tesouraria, VC e B3",
+  product: "Preço e operação",
+  team: "Pessoas e folha",
+  marketing: "Marca e reputação",
+  market: "Demanda e rivais",
+  map: "Cidade e expansão",
+  historia: "Linha do tempo e emblemas",
+};
 
 export function Computer({
   open,
@@ -159,7 +186,7 @@ export function Computer({
                 onClick={() => setActiveWindow("desktop")}
               >
                 <Monitor size={16} />
-                Área de trabalho
+                Painel executivo
               </button>
               <div className="sidebar-divider" />
               {navItems.map((item) => (
@@ -196,9 +223,17 @@ export function Computer({
                     setSelectedMailId(id);
                     state.markMailRead(id);
                   }}
+                  onSelectPerson={onSelectPerson}
                 />
               )}
-              {activeWindow === "finance" && <FinanceWindow state={state} company={company} />}
+              {activeWindow === "finance" && (
+                <FinanceWindow
+                  state={state}
+                  company={company}
+                  onOpenCapital={() => openWindow("capital")}
+                />
+              )}
+              {activeWindow === "capital" && <CapitalWindow state={state} company={company} />}
               {activeWindow === "product" && <ProductWindow state={state} company={company} />}
               {activeWindow === "team" && (
                 <TeamWindow state={state} company={company} onSelectPerson={onSelectPerson} />
@@ -238,13 +273,67 @@ function DesktopHome({
 }) {
   const result = state.today.revenue - state.today.variableCosts;
   const pending = pendingDecisions(state).length;
+  const debt = debtFor(state.loans);
+  const projected = projectedCash(state);
+  const valuation = companyValuation({
+    company,
+    history: state.history,
+    today: state.today,
+    loans: state.loans,
+    reputation: state.reputation,
+  });
+  const ipo = state.capital.ipo;
+  const marketCap = ipo ? ipo.sharePrice * ipo.totalShares : valuation;
+  const totalReserve = state.cash + state.capital.treasuryBalance;
+  const useCompact = Boolean(
+    company.realCompanyId || marketCap >= 10_000_000 || totalReserve >= 10_000_000,
+  );
+  const fmt = (value: number) =>
+    useCompact && Math.abs(value) >= 1_000_000 ? compactMoney(value) : money(value);
+  const annualRate = treasuryAnnualRate(state.macro.selic);
+  const projectedYield = monthlyTreasuryYield(state.capital.treasuryBalance, state.macro.selic);
+  const readiness = ipoReadiness({
+    company,
+    phase: state.phase,
+    valuation,
+    profitableMonths: state.profitableMonths,
+    cumulativeRevenue: state.cumulativeRevenue,
+    equity: state.equity,
+    insolvencyLevel: state.insolvency.level,
+    capital: state.capital,
+  });
+  const metChecks = readiness.checks.filter((item) => item.met).length;
+  const recentHistory = state.history.slice(-7);
+  const maxHistory = Math.max(1, ...recentHistory.map((d) => Math.abs(d.operatingResult)));
+  const lastStatement = state.lastStatement;
+  const lastMarginPct =
+    lastStatement && lastStatement.revenue > 0
+      ? (lastStatement.netResult / lastStatement.revenue) * 100
+      : null;
+  const peopleCount = totalPeople(state.team);
+  const vcRaisedTotal = state.capital.rounds.reduce((sum, r) => sum + r.raised, 0);
+
   return (
     <div className="desktop-home">
       <div className="desktop-welcome">
         <div>
-          <span className="eyebrow">SUA MESA · DIA {state.day}</span>
-          <h2>Bom trabalho, {company.name}.</h2>
-          <p>O escritório continua lá fora. Aqui, você decide o próximo passo.</p>
+          <span className="eyebrow">
+            PAINEL EXECUTIVO · DIA {state.day} · {phaseInfo(state.phase).name.toUpperCase()}
+          </span>
+          <h2>
+            {company.name}
+            {ipo && (
+              <span className="exec-ticker-inline">
+                {" "}
+                · {ipo.ticker} · R$ {ipo.sharePrice.toFixed(2).replace(".", ",")}
+              </span>
+            )}
+          </h2>
+          <p>
+            {ipo
+              ? "Companhia aberta na B3. Acompanhe reserva, margens e governança de capital."
+              : "Visão consolidada de caixa, operação e alavancas de mercado de capitais."}
+          </p>
         </div>
         <div className="desktop-clock">
           <Monitor size={22} />
@@ -252,28 +341,187 @@ function DesktopHome({
           <small>EXPEDIENTE EM PAUSA</small>
         </div>
       </div>
-      <div className="computer-metrics">
+
+      <div className="computer-metrics four">
         <Metric
-          label="CAIXA"
-          value={money(state.cash)}
-          tone={state.cash < 0 ? "negative" : "positive"}
-          detail="Disponível agora"
-        />
-        <Metric
-          label="VENDAS HOJE"
-          value={quantity(state.today.sales)}
-          detail={`${money(state.today.revenue)} em receita`}
+          label="RESERVA TOTAL"
+          value={fmt(totalReserve)}
+          tone={totalReserve < 0 ? "negative" : "positive"}
+          detail={
+            state.capital.treasuryBalance > 0
+              ? `Caixa ${fmt(state.cash)} · Selic ${fmt(state.capital.treasuryBalance)}`
+              : "Disponível em caixa"
+          }
         />
         <Metric
           label="RESULTADO HOJE"
           value={money(result)}
           tone={result < 0 ? "negative" : "positive"}
-          detail="Receita − custos variáveis"
+          detail={`${quantity(state.today.sales)} vendas · ${money(state.today.revenue)}`}
+        />
+        <Metric
+          label={ipo ? "VALOR DE MERCADO" : "VALUATION"}
+          value={fmt(marketCap)}
+          tone="positive"
+          detail={
+            ipo
+              ? `${ipo.ticker} · Free float ${ipo.freeFloatPct}%`
+              : `Prontidão IPO: ${metChecks}/4 critérios`
+          }
+        />
+        <Metric
+          label="CONTROLE & MARCA"
+          value={`${state.equity}% · ${Math.round(state.reputation)}/100`}
+          detail={`${peopleCount.toLocaleString("pt-BR")} pessoas · moral ${Math.round(state.morale)}`}
         />
       </div>
+
+      <div className="exec-grid">
+        <section className="window-panel exec-card">
+          <div className="panel-heading">
+            <div>
+              <h3>Pulso financeiro</h3>
+              <p>Desempenho recente e fechamento do período</p>
+            </div>
+            <button type="button" className="exec-inline-link" onClick={() => onOpen("finance")}>
+              Finanças e DRE
+              <ArrowUpRight size={13} aria-hidden="true" />
+            </button>
+          </div>
+          {recentHistory.length > 0 ? (
+            <div className="chart-bars exec-bars">
+              {recentHistory.map((day) => (
+                <div className="chart-bar-column" key={day.day}>
+                  <div
+                    className={`chart-bar ${day.operatingResult < 0 ? "bar-negative" : ""}`}
+                    style={{
+                      height: `${Math.max(10, (Math.abs(day.operatingResult) / maxHistory) * 100)}%`,
+                    }}
+                  />
+                  <small>D{day.day}</small>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="empty-copy exec-empty">
+              O histórico operacional diário começa a ser traçado ao encerrar o Dia 1.
+            </p>
+          )}
+          <div className="finance-rows dre-rows exec-rows">
+            <div>
+              <span>Projeção de caixa no mês</span>
+              <b className={projected < 0 ? "negative" : "positive"}>{fmt(projected)}</b>
+            </div>
+            <div>
+              <span>Último DRE fechado</span>
+              <b
+                className={
+                  !lastStatement ? "" : lastStatement.netResult < 0 ? "negative" : "positive"
+                }
+              >
+                {lastStatement
+                  ? `${fmt(lastStatement.netResult)}${lastMarginPct !== null ? ` (${lastMarginPct.toFixed(1).replace(".", ",")}%)` : ""}`
+                  : "Fecha no dia 30"}
+              </b>
+            </div>
+            <div>
+              <span>Endividamento bancário</span>
+              <b className={debt > 0 ? "negative" : "positive"}>
+                {debt > 0 ? fmt(debt) : "Sem dívidas"}
+              </b>
+            </div>
+          </div>
+        </section>
+
+        <section className="window-panel exec-card">
+          <div className="panel-heading">
+            <div>
+              <h3>Mercado de capitais</h3>
+              <p>Tesouraria Selic, rodadas VC e listagem B3</p>
+            </div>
+            <button type="button" className="exec-inline-link" onClick={() => onOpen("capital")}>
+              Gerir capitais
+              <ArrowUpRight size={13} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="finance-rows dre-rows exec-rows">
+            <div>
+              <span>Tesouraria Selic ({percent(annualRate)} a.a.)</span>
+              <b className={state.capital.treasuryBalance > 0 ? "positive" : ""}>
+                {state.capital.treasuryBalance > 0
+                  ? `${fmt(state.capital.treasuryBalance)} (+${fmt(projectedYield)}/mês)`
+                  : "Não aplicada"}
+              </b>
+            </div>
+            <div>
+              <span>Rodadas de Venture Capital</span>
+              <b>
+                {state.capital.rounds.length > 0
+                  ? `${state.capital.rounds.length}/3 · ${fmt(vcRaisedTotal)}`
+                  : "0/3 rodadas"}
+              </b>
+            </div>
+            <div>
+              <span>Status na B3</span>
+              <b className={ipo || readiness.eligible ? "positive" : ""}>
+                {ipo
+                  ? `${ipo.ticker} · Payout ${Math.round(ipo.dividendPolicy * 100)}%`
+                  : readiness.eligible
+                    ? "Apta para IPO"
+                    : `${metChecks}/4 requisitos`}
+              </b>
+            </div>
+            <div>
+              <span>Selic do cenário</span>
+              <b>{percent(state.macro.selic)} a.a.</b>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {pending > 0 ? (
+        <button className="desktop-tip desktop-pending" onClick={() => onOpen("mail")}>
+          <CircleAlert size={17} />
+          <span>
+            <strong>
+              {pending} {pending === 1 ? "decisão pendente" : "decisões pendentes"}.
+            </strong>{" "}
+            Abra o E-mail para ver o impacto de cada escolha antes que o prazo acabe.
+          </span>
+          <ArrowUpRight size={16} />
+        </button>
+      ) : !ipo && readiness.eligible ? (
+        <button className="desktop-tip" onClick={() => onOpen("capital")}>
+          <Landmark size={17} />
+          <span>
+            <strong>Abertura de capital liberada.</strong> Sua companhia atingiu os 4 requisitos da
+            B3 — abra Capitais para definir seu ticker e tocar a campainha.
+          </span>
+          <ArrowUpRight size={16} />
+        </button>
+      ) : state.cash >= 10_000 && state.capital.treasuryBalance === 0 ? (
+        <button className="desktop-tip" onClick={() => onOpen("capital")}>
+          <Sparkles size={17} />
+          <span>
+            <strong>Caixa ocioso em conta.</strong> Aplique parte da reserva na Tesouraria Selic (
+            {percent(annualRate)} a.a.) com liquidez imediata em Capitais.
+          </span>
+          <ArrowUpRight size={16} />
+        </button>
+      ) : (
+        <div className="desktop-tip">
+          <Sparkles size={17} />
+          <span>
+            <strong>Alavancas de gestão prontas.</strong> Ajuste Produto, Equipe ou Tesouraria para
+            ampliar margem e acelerar o valuation.
+          </span>
+          <ArrowUpRight size={16} />
+        </div>
+      )}
+
       <div className="desktop-section-heading">
         <span>APLICATIVOS DA EMPRESA</span>
-        <small>Escolha uma janela para começar</small>
+        <small>Acesso direto às janelas de decisão</small>
       </div>
       <div className="desktop-icons">
         {navItems.map((item) => (
@@ -288,50 +536,24 @@ function DesktopHome({
               {item.id === "mail" && state.emails.some((mail) => !mail.read) && <b />}
             </span>
             <strong>{item.label}</strong>
-            <small>
-              {item.id === "finance"
-                ? "Caixa e DRE"
-                : item.id === "product"
-                  ? "Preço e operação"
-                  : item.id === "mail"
-                    ? "Caixa de entrada"
-                    : item.id === "team"
-                      ? "Pessoas e folha"
-                      : item.id === "marketing"
-                        ? "Marca e reputação"
-                        : item.id === "market"
-                          ? "Demanda e indicadores"
-                          : "Cidade e região"}
-            </small>
+            <small>{navSubtitles[item.id]}</small>
           </button>
         ))}
       </div>
-      {pending > 0 ? (
-        <button className="desktop-tip desktop-pending" onClick={() => onOpen("mail")}>
-          <CircleAlert size={17} />
-          <span>
-            <strong>
-              {pending} {pending === 1 ? "decisão pendente" : "decisões pendentes"}.
-            </strong>{" "}
-            Abra o E-mail para ver o impacto de cada escolha antes que o prazo acabe.
-          </span>
-          <ArrowUpRight size={16} />
-        </button>
-      ) : (
-        <div className="desktop-tip">
-          <Sparkles size={17} />
-          <span>
-            <strong>Comece pelo Produto.</strong> Veja como preço, qualidade e capacidade mudam sua
-            projeção de vendas antes de decidir.
-          </span>
-          <ArrowUpRight size={16} />
-        </div>
-      )}
     </div>
   );
 }
 
-function FinanceWindow({ state, company }: { state: GameState; company: Company }) {
+function FinanceWindow({
+  state,
+  company,
+  onOpenCapital,
+}: {
+  state: GameState;
+  company: Company;
+  onOpenCapital?: () => void;
+}) {
+  const [dreOpen, setDreOpen] = useState(false);
   const real = realCompanyById(company.realCompanyId);
   const debt = debtFor(state.loans);
   const valuation = companyValuation({
@@ -342,6 +564,7 @@ function FinanceWindow({ state, company }: { state: GameState; company: Company 
     reputation: state.reputation,
   });
   const statement = state.lastStatement;
+  const closedMonths = state.statements.length || (statement ? 1 : 0);
   const maxHistory = Math.max(
     1,
     ...state.history.slice(-7).map((day) => Math.abs(day.operatingResult)),
@@ -452,9 +675,23 @@ function FinanceWindow({ state, company }: { state: GameState; company: Company 
           </div>
         </section>
         <section className="window-panel">
-          <div className="panel-heading">
-            <h3>Fechamento mensal</h3>
-            <span>{statement ? `MÊS ${statement.month}` : "DIA 30"}</span>
+          <div className="panel-heading dre-panel-head">
+            <div>
+              <h3>Fechamento mensal</h3>
+              <span className="dre-panel-meta">
+                {statement
+                  ? `Mês ${statement.month} · ${closedMonths} ${closedMonths === 1 ? "mês fechado" : "meses fechados"}`
+                  : "1º fechamento no dia 30"}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="secondary-button dre-open-btn"
+              onClick={() => setDreOpen(true)}
+            >
+              <FileSpreadsheet size={14} aria-hidden="true" />
+              DRE completo
+            </button>
           </div>
           {statement ? (
             <div className="finance-rows dre-rows">
@@ -476,12 +713,12 @@ function FinanceWindow({ state, company }: { state: GameState; company: Company 
               </div>
               <div>
                 <span>Aluguel + contas</span>
-                <b className="negative">-{money(statement.rent + statement.utilities)}</b>
+                <b className="negative">−{money(statement.rent + statement.utilities)}</b>
               </div>
               {(statement.overhead ?? 0) > 0 && (
                 <div>
                   <span>Despesas operacionais</span>
-                  <b className="negative">-{money(statement.overhead ?? 0)}</b>
+                  <b className="negative">−{money(statement.overhead ?? 0)}</b>
                 </div>
               )}
               <div>
@@ -502,12 +739,27 @@ function FinanceWindow({ state, company }: { state: GameState; company: Company 
                 Parcela de principal paga: {money(statement.principal)} · Caixa após o fechamento:{" "}
                 {money(statement.cashAfter)}
               </small>
+              <button
+                type="button"
+                className="secondary-button full-button dre-panel-cta"
+                onClick={() => setDreOpen(true)}
+              >
+                <FileSpreadsheet size={14} aria-hidden="true" />
+                Abrir DRE detalhado e comparativo trimestral
+              </button>
             </div>
           ) : (
             <div className="empty-state">
               <CircleDollarSign size={26} />
-              <strong>O primeiro DRE chega no dia 30.</strong>
-              <p>Salários, aluguel, contas, impostos e juros serão consolidados aqui.</p>
+              <strong>O primeiro DRE fecha no dia 30.</strong>
+              <p>
+                Salários, aluguel, contas, impostos e juros serão consolidados mensalmente. Você já
+                pode consultar a projeção ao vivo.
+              </p>
+              <button type="button" className="secondary-button" onClick={() => setDreOpen(true)}>
+                <FileSpreadsheet size={14} aria-hidden="true" />
+                Ver projeção do DRE
+              </button>
             </div>
           )}
         </section>
@@ -569,15 +821,26 @@ function FinanceWindow({ state, company }: { state: GameState; company: Company 
         <Building2 size={16} />
         <span>
           Participação dos sócios: <strong>{state.equity}%</strong> ·{" "}
-          {real
-            ? "Cenário real: participação societária não é simulada."
-            : company.funding === 2
-              ? "Investidor-anjo com 20% da empresa."
-              : company.funding === 1
-                ? "Capital próprio + financiamento bancário."
-                : "Capital integralmente próprio."}
+          {state.capital.ipo
+            ? `Listada na B3 sob ${state.capital.ipo.ticker} (free float ${state.capital.ipo.freeFloatPct}%).`
+            : state.capital.rounds.length > 0
+              ? `${state.capital.rounds.length} ${state.capital.rounds.length === 1 ? "rodada VC captada" : "rodadas VC captadas"}.`
+              : real
+                ? "Cenário real: participação societária inicial preservada."
+                : company.funding === 2
+                  ? "Investidor-anjo com 20% da empresa."
+                  : company.funding === 1
+                    ? "Capital próprio + financiamento bancário."
+                    : "Capital integralmente próprio."}
         </span>
+        {onOpenCapital && (
+          <button type="button" className="exec-inline-link" onClick={onOpenCapital}>
+            Mercado de Capitais
+            <ArrowUpRight size={13} aria-hidden="true" />
+          </button>
+        )}
       </div>
+      <DreModal open={dreOpen} onClose={() => setDreOpen(false)} state={state} company={company} />
     </WindowFrame>
   );
 }
@@ -1035,6 +1298,7 @@ function TeamWindow({
               const salary = personSalary(company, team, person, state.macro.index);
               const adapting =
                 person.transferredUntilDay !== null && person.transferredUntilDay >= state.day;
+              const vacDays = vacationDaysLeft(person, state.day);
               return (
                 <button
                   key={person.id}
@@ -1050,6 +1314,7 @@ function TeamWindow({
                     <small>
                       {areaById(person.area).name} ·{" "}
                       {person.isManager ? "Gestor do setor" : roleLabels[person.role]}
+                      {vacDays > 0 ? ` · Em férias (${vacDays}d)` : ""}
                       {adapting ? " · Em adaptação" : ""}
                     </small>
                   </div>
@@ -1205,10 +1470,12 @@ function MailWindow({
   state,
   selectedMailId,
   onSelect,
+  onSelectPerson,
 }: {
   state: GameState;
   selectedMailId: number | null;
   onSelect: (id: number) => void;
+  onSelectPerson?: ((personId: number) => void) | undefined;
 }) {
   const selected = state.emails.find((mail) => mail.id === selectedMailId) ?? state.emails[0];
   const pending = new Set(pendingDecisions(state).map((event) => event.id));
@@ -1251,7 +1518,7 @@ function MailWindow({
         <div className="mail-reading">
           {selected ? (
             selected.eventId !== null ? (
-              <EventCard state={state} mail={selected} />
+              <EventCard state={state} mail={selected} onSelectPerson={onSelectPerson} />
             ) : (
               <MailReading mail={selected} />
             )
@@ -1267,12 +1534,25 @@ function MailWindow({
   );
 }
 
-function EventCard({ state, mail }: { state: GameState; mail: MailMessage }) {
+function EventCard({
+  state,
+  mail,
+  onSelectPerson,
+}: {
+  state: GameState;
+  mail: MailMessage;
+  onSelectPerson?: ((personId: number) => void) | undefined;
+}) {
   const instance = state.events.find((event) => event.id === mail.eventId);
   const event = instance ? eventById(instance.eventId) : undefined;
   if (!instance || !event) return <MailReading mail={mail} />;
   const chosen = event.choices.find((choice) => choice.id === instance.choiceId);
   const revenue = monthlyRevenue(state);
+  const targetPersonId = instance.personId ?? null;
+  const targetPerson =
+    targetPersonId !== null
+      ? state.team.people.find((person) => person.id === targetPersonId)
+      : undefined;
   return (
     <article className={`mail-article event-card event-${event.category}`}>
       <div className="mail-article-top">
@@ -1283,8 +1563,20 @@ function EventCard({ state, mail }: { state: GameState; mail: MailMessage }) {
           Dia {mail.day} · {clock(mail.minute)}
         </span>
       </div>
-      <h3>{event.title}</h3>
-      <p className="mail-sender">De: {event.sender}</p>
+      <h3>{mail.subject}</h3>
+      <p className="mail-sender">De: {mail.sender}</p>
+      {targetPerson && onSelectPerson && (
+        <div className="mb-2.5">
+          <button
+            type="button"
+            className="exec-inline-link"
+            onClick={() => onSelectPerson(targetPerson.id)}
+          >
+            <User size={13} aria-hidden="true" />
+            Abrir ficha de {targetPerson.name} · Moral {Math.round(targetPerson.morale)}/100
+          </button>
+        </div>
+      )}
       <p className="mail-body">{mail.body}</p>
       {instance.status === "pendente" && (
         <>
@@ -1295,7 +1587,7 @@ function EventCard({ state, mail }: { state: GameState; mail: MailMessage }) {
           </p>
           <div className="event-choices">
             {event.choices.map((choice) => {
-              const preview = previewChoice(state, choice);
+              const preview = previewChoice(state, choice, targetPersonId);
               const blocked =
                 choice.requiresCashMonths !== undefined &&
                 state.cash < choice.requiresCashMonths * revenue;

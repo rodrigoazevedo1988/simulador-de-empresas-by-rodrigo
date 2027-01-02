@@ -21,6 +21,14 @@ export type Effect = {
   quality?: number | undefined;
   /** Ajuste permanente do nível salarial (0,1 = +10%). */
   wage?: number | undefined;
+  /** Reajuste salarial individual do funcionário envolvido no evento (0,1 = +10%). */
+  personWage?: number | undefined;
+  /** Variação na moral individual do funcionário envolvido no evento. */
+  personMorale?: number | undefined;
+  /** Dias de férias remuneradas concedidos ao funcionário envolvido no evento. */
+  personVacationDays?: number | undefined;
+  /** Funcionário envolvido pede demissão. */
+  personQuit?: boolean | undefined;
   /** Participação societária cedida, em pontos percentuais (20 = 20%). */
   equity?: number | undefined;
   hire?: { area: AreaId; count: number } | undefined;
@@ -2550,6 +2558,217 @@ export const eventCatalog: GameEvent[] = [
             effects: [{ morale: -5, reputation: -2 }],
           },
         ],
+      },
+    ],
+  },
+  {
+    id: "equipe-ferias-desgaste",
+    category: "equipe",
+    trigger: "condicao",
+    minDay: 12,
+    cooldownDays: 32,
+    expiryDays: 3,
+    when: (ctx) => ctx.morale < 60,
+    ignore: [{ personMorale: -14, morale: -3 }],
+    title: "Pedido de férias por desgaste",
+    sender: "Equipe",
+    body: "A carga dos últimos dias pesou e um integrante da equipe pediu férias urgentes para descansar antes de atingir o esgotamento.",
+    choices: [
+      {
+        id: "aprovar-10",
+        label: "Aprovar 10 dias de férias remuneradas",
+        hint: "A pessoa descansa, recupera forte a moral e volta renovada; o setor opera sem ela no período.",
+        risk: "baixo",
+        effects: [{ personVacationDays: 10, personMorale: 16, morale: 2, cashMonths: -0.04 }],
+      },
+      {
+        id: "negociar-5",
+        label: "Conceder 5 dias agora e replanejar o restante",
+        hint: "Alivia o desgaste sem desfalcar a área por tanto tempo.",
+        risk: "baixo",
+        effects: [{ personVacationDays: 5, personMorale: 8, cashMonths: -0.02 }],
+      },
+      {
+        id: "adiar-abono",
+        label: "Pagar abono e adiar as férias por um mês",
+        hint: "Mantém a pessoa na operação, mas o cansaço pode cobrar preço.",
+        risk: "médio",
+        effects: [{ cashMonths: -0.07, personMorale: -4 }],
+        later: [
+          {
+            inDays: 10,
+            chance: 0.4,
+            effects: [
+              { personMorale: -10, morale: -2 },
+              {
+                mail: {
+                  sender: "RH",
+                  subject: "Sinais de esgotamento na equipe",
+                  body: "Adiar as férias agravou o cansaço e a moral voltou a cair no setor.",
+                },
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: "negar",
+        label: "Negar as férias neste momento",
+        hint: "Evita desfalque imediato, mas cria risco real de pedido de demissão.",
+        risk: "alto",
+        effects: [{ personMorale: -15, morale: -3 }],
+        later: [
+          {
+            inDays: 8,
+            chance: 0.45,
+            effects: [{ personQuit: true, morale: -2 }],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "equipe-ferias-planejadas",
+    category: "equipe",
+    trigger: "condicao",
+    minDay: 22,
+    cooldownDays: 38,
+    expiryDays: 4,
+    when: (ctx) => ctx.morale >= 60,
+    ignore: [{ personMorale: -8 }],
+    title: "Solicitação de férias programadas",
+    sender: "Equipe",
+    body: "Com o clima positivo e as entregas em dia, um membro da equipe enviou solicitação de férias programadas para recarregar as energias.",
+    choices: [
+      {
+        id: "aprovar-7",
+        label: "Aprovar 7 dias de férias programadas",
+        hint: "Reforça a confiança no RH e devolve a pessoa ainda mais engajada.",
+        risk: "baixo",
+        effects: [{ personVacationDays: 7, personMorale: 12, morale: 2, cashMonths: -0.03 }],
+        later: [
+          {
+            inDays: 7,
+            chance: 1,
+            effects: [{ morale: 2 }],
+          },
+        ],
+      },
+      {
+        id: "postergar-bonus",
+        label: "Negociar adiamento com bônus de descanso",
+        hint: "Segura a escala da semana sem quebrar o clima da equipe.",
+        risk: "baixo",
+        effects: [{ cashMonths: -0.05, personMorale: 2 }],
+      },
+      {
+        id: "recusar",
+        label: "Recusar e manter na escala",
+        hint: "Evita ausência agora, mas frustra quem estava motivado.",
+        risk: "médio",
+        effects: [{ personMorale: -12, morale: -2 }],
+      },
+    ],
+  },
+  {
+    id: "equipe-aumento-individual",
+    category: "equipe",
+    trigger: "condicao",
+    minDay: 10,
+    cooldownDays: 28,
+    expiryDays: 3,
+    when: (ctx) => ctx.morale < 65,
+    ignore: [{ personMorale: -14, morale: -2 }],
+    title: "Solicitação individual de aumento salarial",
+    sender: "Equipe",
+    body: "Pressionado pelo clima atual da equipe e pelo volume de entregas, um colaborador abriu conversa formal pedindo reajuste salarial individual.",
+    choices: [
+      {
+        id: "aprovar-10",
+        label: "Conceder aumento individual de +10%",
+        hint: "Sobe apenas o salário desta pessoa e recupera o engajamento.",
+        risk: "baixo",
+        effects: [{ personWage: 0.1, personMorale: 14, morale: 1 }],
+      },
+      {
+        id: "bonus-pontual",
+        label: "Oferecer bônus pontual em vez de reajuste fixo",
+        hint: "Alivia a tensão agora sem aumentar a folha recorrente.",
+        risk: "baixo",
+        effects: [{ cashMonths: -0.07, personMorale: 6 }],
+      },
+      {
+        id: "prometer",
+        label: "Prometer revisão no próximo ciclo",
+        hint: "Ganha tempo hoje, mas pode frustrar se a situação continuar pesada.",
+        risk: "médio",
+        effects: [{ personMorale: 2 }],
+        later: [
+          {
+            inDays: 15,
+            chance: 0.6,
+            effects: [
+              { personMorale: -12, morale: -2 },
+              {
+                mail: {
+                  sender: "RH",
+                  subject: "Cobrança sobre revisão salarial",
+                  body: "A revisão salarial prometida ainda não saiu e a frustração voltou a subir na área.",
+                },
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: "negar",
+        label: "Negar o pedido de aumento",
+        hint: "Protege a folha, mas aumenta muito o risco de pedido de demissão.",
+        risk: "alto",
+        effects: [{ personMorale: -16, morale: -2 }],
+        later: [
+          {
+            inDays: 9,
+            chance: 0.5,
+            effects: [{ personQuit: true, morale: -2 }],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "equipe-aumento-merito",
+    category: "equipe",
+    trigger: "condicao",
+    minDay: 16,
+    cooldownDays: 36,
+    expiryDays: 4,
+    when: (ctx) => ctx.morale >= 65,
+    ignore: [{ personMorale: -6 }],
+    title: "Pedido de aumento por mérito e entregas",
+    sender: "Equipe",
+    body: "Embalado pela boa fase do time, um colaborador em destaque apresentou resultados recentes e solicitou revisão salarial por mérito.",
+    choices: [
+      {
+        id: "aprovar-merito",
+        label: "Aprovar reajuste individual de +10% por mérito",
+        hint: "Reconhece desempenho, eleva a moral e fortalece a qualidade.",
+        risk: "baixo",
+        effects: [{ personWage: 0.1, personMorale: 10, morale: 2, quality: 1 }],
+      },
+      {
+        id: "premio-metas",
+        label: "Conceder premiação por metas (bônus único)",
+        hint: "Valoriza a entrega mantendo a folha fixa estável.",
+        risk: "baixo",
+        effects: [{ cashMonths: -0.06, personMorale: 5, morale: 1 }],
+      },
+      {
+        id: "manter-faixa",
+        label: "Manter faixa atual com feedback transparente",
+        hint: "Sem custo imediato, mas reduz o entusiasmo individual.",
+        risk: "médio",
+        effects: [{ personMorale: -7 }],
       },
     ],
   },

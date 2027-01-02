@@ -53,6 +53,8 @@ export type Person = {
   concern: PersonReason | null;
   /** Dia até o qual a pessoa está em adaptação após transferência de setor. */
   transferredUntilDay: number | null;
+  /** Dia até o qual a pessoa está de férias remuneradas (ou null). */
+  vacationUntilDay?: number | null | undefined;
   /** Verdadeiro para os 4 gestores de setor em cenários reais (unidade > 1). */
   isManager: boolean;
   /** Traço marcante opcional que altera custo, produtividade ou dinâmica do setor. */
@@ -145,12 +147,27 @@ export function personMoodCue(person: Pick<Person, "morale">): PersonMoodCue {
   return "calmo";
 }
 
+export function isPersonOnVacation(person: Pick<Person, "vacationUntilDay">, day: number): boolean {
+  return (
+    person.vacationUntilDay !== null &&
+    person.vacationUntilDay !== undefined &&
+    day <= person.vacationUntilDay
+  );
+}
+
+export function vacationDaysLeft(person: Pick<Person, "vacationUntilDay">, day: number): number {
+  if (!isPersonOnVacation(person, day)) return 0;
+  return Math.max(0, (person.vacationUntilDay ?? day) - day + 1);
+}
+
 export function computePersonProductivity(
   person: Pick<Person, "role" | "morale" | "transferredUntilDay"> & {
     trait?: PersonTrait | null;
+    vacationUntilDay?: number | null | undefined;
   },
   day: number,
 ): number {
+  if (isPersonOnVacation(person, day)) return 0;
   const base = roleProductivityBase[person.role] ?? 1;
   const traitBonus = person.trait ? traitDetails[person.trait].productivityBonus : 0;
   const moraleFactor = 0.78 + 0.28 * (clamp(person.morale, 0, 100) / 100);
@@ -206,6 +223,7 @@ export function createPerson(input: {
     lastTalkDay: null,
     concern: null,
     transferredUntilDay: null,
+    vacationUntilDay: null,
     isManager: input.isManager ?? false,
     trait: input.trait ?? null,
   };
@@ -533,13 +551,17 @@ export type Staffing = {
 function effectiveAreaHeadcount(team: TeamState, area: AreaId, day: number): number {
   const raw = team.headcount[area];
   if (team.unit > 1 || raw <= 0) return raw;
+  const onVacation = team.people.filter(
+    (person) => person.area === area && isPersonOnVacation(person, day),
+  ).length;
   const adapting = team.people.filter(
     (person) =>
       person.area === area &&
+      !isPersonOnVacation(person, day) &&
       person.transferredUntilDay !== null &&
       day <= person.transferredUntilDay,
   ).length;
-  return Math.max(0, raw - adapting * TRANSFER_PRODUCTIVITY_PENALTY);
+  return Math.max(0, raw - onVacation - adapting * TRANSFER_PRODUCTIVITY_PENALTY);
 }
 
 export function staffingFor(
@@ -833,10 +855,16 @@ export function stepPeopleMorale(input: {
       15,
       96,
     );
+    const onVacation = isPersonOnVacation(person, day);
+    const vacationRecovery = onVacation ? 1.8 : 0;
     const personSeed =
       (globalStep.rng ^ Math.imul(person.id, 2654435761) ^ Math.imul(day, 374761393)) >>> 0 || 1;
     const noise = rngRange(personSeed, -0.8, 0.8);
-    const nextMorale = clamp(person.morale + (target - person.morale) * 0.06 + noise.value, 0, 100);
+    const nextMorale = clamp(
+      person.morale + (target - person.morale) * 0.06 + vacationRecovery + noise.value,
+      0,
+      100,
+    );
     const updated: Person = {
       ...person,
       morale: Math.round(nextMorale * 10) / 10,
@@ -845,6 +873,7 @@ export function stepPeopleMorale(input: {
           role: person.role,
           morale: nextMorale,
           transferredUntilDay: person.transferredUntilDay,
+          vacationUntilDay: person.vacationUntilDay,
           trait: person.trait,
         },
         day,
@@ -1097,6 +1126,7 @@ export function talkToPerson(
         role: person.role,
         morale: nextMorale,
         transferredUntilDay: person.transferredUntilDay,
+        vacationUntilDay: person.vacationUntilDay,
         trait: person.trait,
       },
       day,
@@ -1143,6 +1173,7 @@ export function adjustPersonSalary(
         role: person.role,
         morale: nextMorale,
         transferredUntilDay: person.transferredUntilDay,
+        vacationUntilDay: person.vacationUntilDay,
         trait: person.trait,
       },
       day,
@@ -1184,6 +1215,7 @@ export function promotePersonToLeader(
         role: "lider",
         morale: nextMorale,
         transferredUntilDay: person.transferredUntilDay,
+        vacationUntilDay: person.vacationUntilDay,
         trait: person.trait,
       },
       day,
@@ -1229,7 +1261,13 @@ export function transferPerson(
     morale: Math.round(nextMorale * 10) / 10,
     transferredUntilDay: untilDay,
     productivity: computePersonProductivity(
-      { role: nextRole, morale: nextMorale, transferredUntilDay: untilDay, trait: person.trait },
+      {
+        role: nextRole,
+        morale: nextMorale,
+        transferredUntilDay: untilDay,
+        vacationUntilDay: person.vacationUntilDay,
+        trait: person.trait,
+      },
       day,
     ),
   };
@@ -1295,6 +1333,184 @@ export function dismissPerson(
   };
 
   return { ok: true, team: nextTeam, person, cost };
+}
+
+/** Concede férias remuneradas a uma pessoa específica, elevando sua moral e afastando-a por N dias. */
+export function grantPersonVacation(
+  team: TeamState,
+  personId: number,
+  days: number,
+  day: number,
+  moraleBoost = 0,
+): { team: TeamState; person: Person | null } {
+  const person = team.people.find((p) => p.id === personId);
+  if (!person || days <= 0) return { team, person: null };
+  const untilDay = Math.max(person.vacationUntilDay ?? 0, day + Math.max(1, Math.round(days)) - 1);
+  const nextMorale = clamp(person.morale + moraleBoost, 0, 100);
+  const updated: Person = {
+    ...person,
+    vacationUntilDay: untilDay,
+    morale: Math.round(nextMorale * 10) / 10,
+    productivity: computePersonProductivity(
+      {
+        role: person.role,
+        morale: nextMorale,
+        transferredUntilDay: person.transferredUntilDay,
+        vacationUntilDay: untilDay,
+        trait: person.trait,
+      },
+      day,
+    ),
+  };
+  return {
+    team: { ...team, people: team.people.map((p) => (p.id === personId ? updated : p)) },
+    person: updated,
+  };
+}
+
+/** Aplica reajuste salarial individual a uma pessoa específica (ex.: atendimento a pedido de aumento). */
+export function applyPersonRaise(
+  team: TeamState,
+  personId: number,
+  wageDelta: number,
+  moraleDelta: number,
+  day: number,
+): { team: TeamState; person: Person | null } {
+  const person = team.people.find((p) => p.id === personId);
+  if (!person) return { team, person: null };
+  const current = personEffectiveWage(team, person);
+  const nextWage = round1(clamp(current + wageDelta, WAGE_MIN, WAGE_MAX));
+  const nextMorale = clamp(person.morale + moraleDelta, 0, 100);
+  const updated: Person = {
+    ...person,
+    wageLevel: nextWage,
+    morale: Math.round(nextMorale * 10) / 10,
+    productivity: computePersonProductivity(
+      {
+        role: person.role,
+        morale: nextMorale,
+        transferredUntilDay: person.transferredUntilDay,
+        vacationUntilDay: person.vacationUntilDay,
+        trait: person.trait,
+      },
+      day,
+    ),
+  };
+  return {
+    team: { ...team, people: team.people.map((p) => (p.id === personId ? updated : p)) },
+    person: updated,
+  };
+}
+
+/** Ajusta a moral individual de uma pessoa específica (ex.: resposta a pedido de férias ou aumento). */
+export function shiftPersonMorale(
+  team: TeamState,
+  personId: number,
+  moraleDelta: number,
+  day: number,
+): { team: TeamState; person: Person | null } {
+  const person = team.people.find((p) => p.id === personId);
+  if (!person) return { team, person: null };
+  const nextMorale = clamp(person.morale + moraleDelta, 0, 100);
+  const updated: Person = {
+    ...person,
+    morale: Math.round(nextMorale * 10) / 10,
+    productivity: computePersonProductivity(
+      {
+        role: person.role,
+        morale: nextMorale,
+        transferredUntilDay: person.transferredUntilDay,
+        vacationUntilDay: person.vacationUntilDay,
+        trait: person.trait,
+      },
+      day,
+    ),
+  };
+  return {
+    team: { ...team, people: team.people.map((p) => (p.id === personId ? updated : p)) },
+    person: updated,
+  };
+}
+
+/** Registra o pedido de demissão nominal de uma pessoa (ex.: consequência de pedido negado). */
+export function resignPerson(
+  team: TeamState,
+  personId: number,
+  day: number,
+): { team: TeamState; person: Person | null } {
+  const person = team.people.find((p) => p.id === personId);
+  if (!person || person.isManager || team.unit > 1) return { team, person: null };
+  const nextPeople = team.people.filter((p) => p.id !== personId);
+  const nextDepartures: DepartureRecord[] = [
+    {
+      id: team.nextPersonId,
+      day,
+      name: person.name,
+      area: person.area,
+      kind: "pedido" as const,
+    },
+    ...team.recentDepartures,
+  ].slice(0, 24);
+  const nextTeam: TeamState = {
+    ...team,
+    headcount: {
+      ...team.headcount,
+      [person.area]: Math.max(0, round1(team.headcount[person.area] - 1)),
+    },
+    people: nextPeople,
+    names: nextPeople.map((p) => p.name),
+    nextPersonId: team.nextPersonId + 1,
+    recentDepartures: nextDepartures,
+  };
+  return { team: nextTeam, person };
+}
+
+export type TeamRequestKind =
+  "ferias-desgaste" | "ferias-planejadas" | "aumento-individual" | "aumento-merito";
+
+/**
+ * Seleciona de forma determinística o funcionário mais coerente com o pedido com base
+ * na moral individual atual, faixa salarial e se já está em férias.
+ */
+export function pickEmployeeForTeamRequest(
+  team: TeamState,
+  kind: TeamRequestKind,
+  day: number,
+  seed: number,
+): Person | null {
+  const available = team.people.filter((p) => !isPersonOnVacation(p, day));
+  if (available.length === 0) return null;
+  const nonManagers = available.filter((p) => !p.isManager);
+  const pool = nonManagers.length > 0 ? nonManagers : available;
+
+  if (kind === "ferias-desgaste") {
+    const low = pool.filter((p) => p.morale < 60);
+    const list = (low.length > 0 ? low : pool).sort((a, b) => a.morale - b.morale || a.id - b.id);
+    return list[Math.abs(seed) % Math.min(2, list.length)] ?? list[0] ?? null;
+  }
+
+  if (kind === "ferias-planejadas") {
+    const high = pool.filter((p) => p.morale >= 60);
+    const list = (high.length > 0 ? high : pool).sort(
+      (a, b) => b.morale - a.morale || a.hiredDay - b.hiredDay || a.id - b.id,
+    );
+    return list[Math.abs(seed) % Math.min(3, list.length)] ?? list[0] ?? null;
+  }
+
+  if (kind === "aumento-individual") {
+    const belowCap = pool.filter((p) => personEffectiveWage(team, p) < WAGE_MAX - 0.001);
+    const base = belowCap.length > 0 ? belowCap : pool;
+    const low = base.filter((p) => p.morale < 65);
+    const list = (low.length > 0 ? low : base).sort((a, b) => a.morale - b.morale || a.id - b.id);
+    return list[Math.abs(seed) % Math.min(2, list.length)] ?? list[0] ?? null;
+  }
+
+  // aumento-merito
+  const belowCap = pool.filter((p) => personEffectiveWage(team, p) < WAGE_MAX - 0.001);
+  const base = belowCap.length > 0 ? belowCap : pool;
+  const high = base.filter((p) => p.morale >= 65);
+  const list = (high.length > 0 ? high : base).sort((a, b) => b.morale - a.morale || a.id - b.id);
+  return list[Math.abs(seed) % Math.min(3, list.length)] ?? list[0] ?? null;
 }
 
 export type TeamDramaEvent = {

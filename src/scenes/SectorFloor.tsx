@@ -6,7 +6,13 @@ import {
   traitDetails,
   type AreaId,
 } from "@/config/team";
-import { personMoodCue, type Person, type SectorMetrics, type SectorStatus } from "@/engine/people";
+import {
+  personMoodCue,
+  vacationDaysLeft,
+  type Person,
+  type SectorMetrics,
+  type SectorStatus,
+} from "@/engine/people";
 import type { WindowLighting } from "./lighting";
 
 export const AREA_SHIRT_TONE: Record<AreaId, string> = {
@@ -33,6 +39,7 @@ export type HoverInfo = {
   area: string;
   morale?: number;
   trait?: string | undefined;
+  vacationDays?: number | undefined;
   x: number;
   y: number;
 };
@@ -44,6 +51,7 @@ type FigureProps = {
   walk?: boolean;
   delay?: number;
   scale?: number;
+  day?: number;
   person?: Person | undefined;
   sampleLabel?: string | undefined;
   selected?: boolean;
@@ -58,6 +66,7 @@ export const PersonFigure = memo(function PersonFigure({
   walk = false,
   delay = 0,
   scale = 1,
+  day = 1,
   person,
   sampleLabel,
   selected = false,
@@ -65,13 +74,15 @@ export const PersonFigure = memo(function PersonFigure({
   onHover,
 }: FigureProps) {
   const isLeader = person?.role === "lider";
-  const moodCue = person ? personMoodCue(person) : "calmo";
+  const vacDays = person ? vacationDaysLeft(person, day) : 0;
+  const onVacation = vacDays > 0;
+  const moodCue = person && !onVacation ? personMoodCue(person) : "calmo";
   const clickable = Boolean(person && onSelect);
   const areaName = person ? areaById(person.area).name : "";
   const roleLabel = person ? (person.isManager ? "Gestor do setor" : roleLabels[person.role]) : "";
   const traitLabel = person?.trait ? traitDetails[person.trait].label : undefined;
   const label = person
-    ? `${person.name} · ${roleLabel} · ${areaName}${traitLabel ? ` · ${traitLabel}` : ""}`
+    ? `${person.name} · ${roleLabel} · ${areaName}${onVacation ? ` · Em férias (${vacDays}d)` : ""}${traitLabel ? ` · ${traitLabel}` : ""}`
     : sampleLabel;
 
   const handleEnter = () => {
@@ -83,6 +94,7 @@ export const PersonFigure = memo(function PersonFigure({
         area: areaName,
         morale: Math.round(person.morale),
         trait: traitLabel,
+        vacationDays: onVacation ? vacDays : undefined,
         x,
         y,
       });
@@ -122,42 +134,88 @@ export const PersonFigure = memo(function PersonFigure({
       onFocus={handleEnter}
       onBlur={() => onHover?.(null)}
     >
-      <g className={walk ? "person-walk" : "person-work"} style={{ animationDelay: `${delay}s` }}>
+      <g
+        className={onVacation ? "person-vacation" : walk ? "person-walk" : "person-work"}
+        style={{ animationDelay: `${delay}s` }}
+      >
         {clickable && <circle cx="0" cy="-22" r="30" fill="transparent" />}
-        {(isLeader || selected) && (
+        {(isLeader || selected || onVacation) && (
           <ellipse
             cy="15"
             rx="19"
             ry="9"
-            fill="none"
-            stroke={selected ? "#f0d494" : "var(--brand-color)"}
+            fill={onVacation ? "rgba(99, 197, 218, 0.14)" : "none"}
+            stroke={selected ? "#f0d494" : onVacation ? "#63c5da" : "var(--brand-color)"}
             strokeWidth={selected ? 2.6 : 2}
-            strokeDasharray={selected ? undefined : "4 3"}
+            strokeDasharray={selected ? undefined : onVacation ? "3 3" : "4 3"}
           />
         )}
-        <ellipse cy="15" rx="14" ry="7" fill="var(--scene-shadow)" opacity=".5" />
-        <path
-          d="M-7-6-8 13-2 17 1-5M3-5 6 12 12 15 9-10"
-          stroke="var(--scene-trousers)"
-          strokeWidth="7"
-        />
-        <path d="M-12-35Q0-43 13-31L10-7Q-1 2-10-10Z" fill={tone} />
-        <path
-          d="M-10-31-17-14M11-30 17-17"
-          stroke="var(--scene-skin)"
-          strokeWidth="6"
-          strokeLinecap="round"
-        />
-        <ellipse cx="0" cy="-47" rx="10" ry="12" fill="var(--scene-skin)" />
-        <path d="M-10-45Q-14-66 2-61Q15-60 11-47L4-52-8-50Z" fill="var(--scene-hair)" />
-        {isLeader && (
-          <g transform="translate(0 -66)">
-            <path
-              d="M-7 4-9-3-3 0 0-6 3 0 9-3 7 4Z"
-              fill="#c9a45c"
-              stroke="#181715"
-              strokeWidth="1"
-            />
+        <g opacity={onVacation ? 0.46 : 1}>
+          <ellipse cy="15" rx="14" ry="7" fill="var(--scene-shadow)" opacity=".5" />
+          <path
+            d="M-7-6-8 13-2 17 1-5M3-5 6 12 12 15 9-10"
+            stroke="var(--scene-trousers)"
+            strokeWidth="7"
+          />
+          <path d="M-12-35Q0-43 13-31L10-7Q-1 2-10-10Z" fill={tone} />
+          <path
+            d="M-10-31-17-14M11-30 17-17"
+            stroke="var(--scene-skin)"
+            strokeWidth="6"
+            strokeLinecap="round"
+          />
+          <ellipse cx="0" cy="-47" rx="10" ry="12" fill="var(--scene-skin)" />
+          <path d="M-10-45Q-14-66 2-61Q15-60 11-47L4-52-8-50Z" fill="var(--scene-hair)" />
+          {isLeader && (
+            <g transform="translate(0 -66)">
+              <path
+                d="M-7 4-9-3-3 0 0-6 3 0 9-3 7 4Z"
+                fill="#c9a45c"
+                stroke="#181715"
+                strokeWidth="1"
+              />
+            </g>
+          )}
+        </g>
+        {onVacation && (
+          <g
+            className="person-vacation-cue"
+            data-testid="person-vacation-badge"
+            transform={`translate(0 ${isLeader ? -83 : -73})`}
+          >
+            <g className="person-vacation-badge-inner">
+              <rect
+                x="-34"
+                y="-11"
+                width="68"
+                height="20"
+                rx="10"
+                fill="#112329"
+                fillOpacity="0.95"
+                stroke="#63c5da"
+                strokeWidth="1.3"
+              />
+              <g className="person-vacation-sun" transform="translate(-22 -1)">
+                <circle r="3.6" fill="#f3c669" />
+                <path
+                  d="M0-6.2v1.6M0 4.6v1.6M-6.2 0h1.6M4.6 0h1.6M-4.3-4.3l1.1 1.1M3.2 3.2l1.1 1.1M4.3-4.3l-1.1 1.1M-3.2 3.2l-1.1 1.1"
+                  stroke="#f3c669"
+                  strokeWidth="1.15"
+                  strokeLinecap="round"
+                />
+              </g>
+              <text
+                x="7"
+                y="2"
+                textAnchor="middle"
+                fontSize="7.8"
+                fontWeight="700"
+                letterSpacing="0.4"
+                fill="#dff6fb"
+              >
+                FÉRIAS · {vacDays}d
+              </text>
+            </g>
           </g>
         )}
         {moodCue === "nuvem" && (
@@ -560,6 +618,7 @@ type DedicatedFloorProps = {
   area: AreaId;
   companyName: string;
   lighting: WindowLighting;
+  day?: number;
   people: Person[];
   totalInSector: number;
   metrics?: SectorMetrics | undefined;
@@ -575,6 +634,7 @@ export const DedicatedSectorFloor = memo(function DedicatedSectorFloor({
   area,
   companyName,
   lighting,
+  day = 1,
   people,
   totalInSector,
   metrics,
@@ -719,6 +779,7 @@ export const DedicatedSectorFloor = memo(function DedicatedSectorFloor({
               x={slot.person[0]}
               y={slot.person[1]}
               scale={0.9}
+              day={day}
               tone={realPerson?.role === "lider" ? "#c9a45c" : tone}
               walk={Boolean(slot.walk)}
               delay={index * -1.4}

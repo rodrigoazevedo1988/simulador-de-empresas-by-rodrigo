@@ -6,7 +6,12 @@ import {
 } from "react-zoom-pan-pinch";
 import { ArrowLeft, Building2, Minus, Plus, RotateCcw, Sparkles } from "lucide-react";
 import { areaById, areaIds, areas, MAX_FIGURES_PER_SECTOR, type AreaId } from "@/config/team";
-import type { Person, SectorMetrics, TeamState } from "@/engine/people";
+import {
+  isPersonOnVacation,
+  type Person,
+  type SectorMetrics,
+  type TeamState,
+} from "@/engine/people";
 import type { OfficeMoment } from "@/store/game";
 import { windowLightingFor, type WindowLighting } from "./lighting";
 import {
@@ -32,6 +37,7 @@ type Props = {
   morale?: number;
   atmosphere?: "calmo" | "alerta" | "crise";
   campaign?: string | null;
+  day?: number;
   minute?: number;
   team?: TeamState | undefined;
   sectorMetrics?: Record<AreaId, SectorMetrics> | undefined;
@@ -219,6 +225,7 @@ const SingleRoomScene = memo(function SingleRoomScene({
   name,
   campaign,
   lighting,
+  day,
   peopleList,
   fallbackCount,
   lowMorale,
@@ -235,6 +242,7 @@ const SingleRoomScene = memo(function SingleRoomScene({
   name: string;
   campaign: string | null;
   lighting: WindowLighting;
+  day: number;
   peopleList: Person[];
   fallbackCount: number;
   lowMorale: boolean;
@@ -425,6 +433,7 @@ const SingleRoomScene = memo(function SingleRoomScene({
             <PersonFigure
               x={seat.person[0]}
               y={seat.person[1]}
+              day={day}
               tone={person?.role === "lider" ? "#c9a45c" : tone}
               delay={seat.delay}
               person={person}
@@ -458,6 +467,7 @@ const SingleRoomScene = memo(function SingleRoomScene({
             key={`walk-${person ? person.id : idx}`}
             x={seat.x}
             y={seat.y}
+            day={day}
             tone={person?.role === "lider" ? "#c9a45c" : tone}
             walk
             delay={seat.delay}
@@ -621,6 +631,7 @@ const PME_QUADRANTS: Record<
 const PmeFloorScene = memo(function PmeFloorScene({
   name,
   lighting,
+  day,
   team,
   sectorMetrics,
   selectedArea,
@@ -635,6 +646,7 @@ const PmeFloorScene = memo(function PmeFloorScene({
 }: {
   name: string;
   lighting: WindowLighting;
+  day: number;
   team?: TeamState | undefined;
   sectorMetrics?: Record<AreaId, SectorMetrics> | undefined;
   selectedArea: AreaId | null;
@@ -882,6 +894,7 @@ const PmeFloorScene = memo(function PmeFloorScene({
                   x={px}
                   y={py}
                   scale={0.62}
+                  day={day}
                   tone={person?.role === "lider" ? "#c9a45c" : AREA_SHIRT_TONE[areaId]}
                   delay={idx * -1.1}
                   person={person}
@@ -969,6 +982,7 @@ const PmeFloorScene = memo(function PmeFloorScene({
 const HeadquartersOverviewScene = memo(function HeadquartersOverviewScene({
   name,
   isRealCompany,
+  day,
   team,
   sectorMetrics,
   interactive,
@@ -977,6 +991,7 @@ const HeadquartersOverviewScene = memo(function HeadquartersOverviewScene({
 }: {
   name: string;
   isRealCompany: boolean;
+  day: number;
   team?: TeamState | undefined;
   sectorMetrics?: Record<AreaId, SectorMetrics> | undefined;
   interactive: boolean;
@@ -1044,6 +1059,9 @@ const HeadquartersOverviewScene = memo(function HeadquartersOverviewScene({
         const metric = sectorMetrics?.[area];
         const count =
           metric?.headcount ?? (team ? Math.round(team.headcount[area] * team.unit) : 0);
+        const vacationCount = (team?.people ?? []).filter(
+          (person) => person.area === area && isPersonOnVacation(person, day),
+        ).length;
         const leaderName = metric?.leader?.name;
         const statusColor = metric ? STATUS_COLORS[metric.status].stroke : info.accent;
 
@@ -1134,6 +1152,38 @@ const HeadquartersOverviewScene = memo(function HeadquartersOverviewScene({
 
             {/* Badge de estado à direita */}
             {metric && <SectorStatusBadge x={312} y={0} status={metric.status} />}
+            {vacationCount > 0 && (
+              <g
+                className="person-vacation-cue"
+                data-testid="floor-vacation-badge"
+                transform="translate(312 24)"
+              >
+                <g className="person-vacation-badge-inner">
+                  <rect
+                    x="-46"
+                    y="-9"
+                    width="92"
+                    height="18"
+                    rx="9"
+                    fill="#112329"
+                    fillOpacity="0.94"
+                    stroke="#63c5da"
+                    strokeWidth="1.2"
+                  />
+                  <circle cx="-34" cy="0" r="3" fill="#f3c669" className="person-vacation-sun" />
+                  <text
+                    x="5"
+                    y="3"
+                    textAnchor="middle"
+                    fontSize="8"
+                    fontWeight="700"
+                    fill="#dff6fb"
+                  >
+                    {vacationCount} EM FÉRIAS
+                  </text>
+                </g>
+              </g>
+            )}
           </g>
         );
       })}
@@ -1186,6 +1236,7 @@ export function Office({
   morale = 80,
   atmosphere = "calmo",
   campaign = null,
+  day = 1,
   minute = 540,
   team,
   sectorMetrics,
@@ -1313,6 +1364,7 @@ export function Office({
                       area={selectedArea}
                       companyName={name}
                       lighting={lighting}
+                      day={day}
                       people={selectedAreaPeople}
                       totalInSector={
                         sectorMetrics?.[selectedArea]?.headcount ??
@@ -1330,6 +1382,7 @@ export function Office({
                     <HeadquartersOverviewScene
                       name={name}
                       isRealCompany={isRealCompany}
+                      day={day}
                       team={team}
                       sectorMetrics={sectorMetrics}
                       interactive={interactive}
@@ -1341,6 +1394,7 @@ export function Office({
                   <PmeFloorScene
                     name={name}
                     lighting={lighting}
+                    day={day}
                     team={team}
                     sectorMetrics={sectorMetrics}
                     selectedArea={selectedArea}
@@ -1360,6 +1414,7 @@ export function Office({
                     name={name}
                     campaign={campaign}
                     lighting={lighting}
+                    day={day}
                     peopleList={team?.people ?? []}
                     fallbackCount={people}
                     lowMorale={lowMorale}
@@ -1403,6 +1458,9 @@ export function Office({
                 <span>
                   {hovered.role}
                   {hovered.area ? ` · ${hovered.area}` : ""}
+                  {typeof hovered.vacationDays === "number" && hovered.vacationDays > 0
+                    ? ` · Em férias (${hovered.vacationDays}d)`
+                    : ""}
                   {hovered.trait ? ` · ${hovered.trait}` : ""}
                   {typeof hovered.morale === "number" ? ` · Moral ${hovered.morale}` : ""}
                 </span>
