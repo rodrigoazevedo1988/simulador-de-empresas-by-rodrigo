@@ -37,6 +37,14 @@ import {
   spyOnBot,
   stepBots,
 } from "@/engine/bots";
+import {
+  computeCustomerSatisfaction,
+  computeQuarterEbitda,
+  ebitdaTargetFor,
+  quarterNumberFor,
+  satisfactionTargetFor,
+  settleBoardQuarter,
+} from "@/engine/boardGoals";
 import { normalizeChallengeSeed } from "@/engine/challenges";
 import {
   branchCapacity,
@@ -1197,12 +1205,62 @@ function completeDay(state: GameData, liveMarket?: LiveMarketSnapshot): Step {
 
   let boardMeeting: BoardVerdict | undefined;
   if (day % 90 === 0) {
+    const quarter = quarterNumberFor(day);
+    const branchRent = branchRents(company, next.branches, next.macro.index);
+    const prevRecord = next.board.history[next.board.history.length - 1] ?? null;
+    const ebitdaEval = computeQuarterEbitda({
+      day,
+      quarterProfit: next.quarterProfit,
+      quarterRevenue: next.quarterRevenue,
+      statements: next.statements,
+      company,
+      team: next.team,
+      macro: next.macro,
+      branchRent,
+      isQuarterClosingDay: true,
+    });
+    const ebitdaTarget = ebitdaTargetFor({
+      company,
+      product: next.product,
+      reputation: next.reputation,
+      day,
+      team: next.team,
+      macro: next.macro,
+      branchRent,
+      previousRecord: prevRecord,
+      quarterRevenue: next.quarterRevenue,
+    });
+    const satisfactionEval = computeCustomerSatisfaction({
+      reputation: next.reputation,
+      product: next.product,
+      qualityBonus: operationMultipliers(next).qualityBonus,
+      recentHistory: next.history,
+      today: next.today,
+    });
+    const satisfactionTarget = satisfactionTargetFor(next.phase, company.difficulty);
+
     boardMeeting = boardReview({
+      quarter,
+      day,
       quarterRevenue: next.quarterRevenue,
       previousQuarterRevenue: next.previousQuarterRevenue,
       quarterProfit: next.quarterProfit,
       reputation: next.reputation,
       cash: next.cash,
+      ebitdaActual: ebitdaEval.actual,
+      ebitdaTarget,
+      satisfactionActual: satisfactionEval.score,
+      satisfactionTarget,
+    });
+    const settlement = settleBoardQuarter({
+      quarter,
+      day,
+      ebitdaActual: ebitdaEval.actual,
+      ebitdaTarget,
+      satisfactionActual: satisfactionEval.score,
+      satisfactionTarget,
+      quarterRevenue: next.quarterRevenue,
+      outcome: boardMeeting.outcome,
     });
     const warnings =
       boardMeeting.outcome === "advertencia"
@@ -1212,18 +1270,9 @@ function completeDay(state: GameData, liveMarket?: LiveMarketSnapshot): Step {
           : next.board.warnings;
     next = {
       ...next,
-      cash: next.cash + boardMeeting.bonus,
-      morale: clamp(
-        next.morale +
-          (boardMeeting.outcome === "aprovado"
-            ? 4
-            : boardMeeting.outcome === "advertencia"
-              ? -5
-              : 0),
-        0,
-        100,
-      ),
-      reputation: clamp(next.reputation - (boardMeeting.outcome === "advertencia" ? 3 : 0), 0, 100),
+      cash: next.cash + settlement.netCashAdjustment,
+      morale: clamp(next.morale + settlement.moraleDelta, 0, 100),
+      reputation: clamp(next.reputation + settlement.reputationDelta, 0, 100),
       previousQuarterRevenue: next.quarterRevenue,
       quarterRevenue: 0,
       quarterProfit: 0,
@@ -1232,22 +1281,34 @@ function completeDay(state: GameData, liveMarket?: LiveMarketSnapshot): Step {
         dismissed: next.board.dismissed || (company.difficulty === "Hardcore" && warnings >= 2),
         lastMeetingDay: day,
         lastOutcome: boardMeeting.outcome,
+        history: [...next.board.history, settlement.record].slice(-16),
       },
     };
+    const cashSummary =
+      settlement.netCashAdjustment > 0
+        ? `Bônus líquido +${money(settlement.netCashAdjustment)}`
+        : settlement.netCashAdjustment < 0
+          ? `Penalidade líquida −${money(Math.abs(settlement.netCashAdjustment))}`
+          : "Sem impacto líquido no caixa";
     next = addTimeline(
       next,
       "conselho",
-      `Reunião do conselho: ${boardMeeting.outcome}`,
-      boardMeeting.message,
+      `Conselho T${quarter}: ${boardMeeting.outcome}`,
+      `${cashSummary} · EBITDA ${money(ebitdaEval.actual)} (meta ${money(ebitdaTarget)}) · CSAT ${satisfactionEval.score}/${satisfactionTarget}.`,
+    );
+    next = pushLog(
+      next,
+      settlement.netCashAdjustment < 0 ? "warning" : "finance",
+      `Conselho T${quarter}: ${cashSummary} (EBITDA ${settlement.ebitdaMet ? "OK" : "abaixo"} · CSAT ${settlement.satisfactionMet ? "OK" : "abaixo"})`,
     );
     next = pushMail(
       next,
       {
         sender: "Conselho",
-        subject: "Ata da Reunião do Conselho",
-        body: `${boardMeeting.message} Metas atendidas: ${boardMeeting.met} de ${boardMeeting.goals.length}.`,
+        subject: `Ata do Conselho · Trimestre T${quarter}`,
+        body: `${boardMeeting.message} Metas atendidas: ${boardMeeting.met} de ${boardMeeting.goals.length}. ${cashSummary} (bônus ${money(settlement.totalBonus)} · penalidades ${money(settlement.totalPenalty)}).`,
       },
-      { kind: "finance" },
+      { kind: settlement.netCashAdjustment < 0 ? "warning" : "finance" },
     );
   }
 
@@ -1684,7 +1745,7 @@ export const useGame = create<GameState>((set) => ({
     promotions: 0,
     transfers: 0,
   },
-  board: { warnings: 0, dismissed: false, lastMeetingDay: null, lastOutcome: null },
+  board: { warnings: 0, dismissed: false, lastMeetingDay: null, lastOutcome: null, history: [] },
   valuationHistory: [],
   insolvency: emptyInsolvency(),
   goalState: emptyGoalState(0),
@@ -1806,7 +1867,13 @@ export const useGame = create<GameState>((set) => ({
         promotions: 0,
         transfers: 0,
       },
-      board: { warnings: 0, dismissed: false, lastMeetingDay: null, lastOutcome: null },
+      board: {
+        warnings: 0,
+        dismissed: false,
+        lastMeetingDay: null,
+        lastOutcome: null,
+        history: [],
+      },
       valuationHistory: [],
       insolvency: emptyInsolvency(),
       goalState: emptyGoalState(real?.annualRevenue ?? 0),

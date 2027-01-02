@@ -501,4 +501,53 @@ describe("Computador da mesa", () => {
     expect(screen.getByRole("button", { name: "Lucro Presumido (Ativo)" })).toBeDisabled();
     expect(sim).toHaveTextContent("Regime alterado para Lucro Presumido.");
   });
+
+  it("conselho: exibe metas trimestrais de EBITDA e satisfação, regras de bônus/penalidades e histórico liquidado", () => {
+    useGame.setState({
+      day: 120,
+      board: {
+        warnings: 0,
+        dismissed: false,
+        lastMeetingDay: 90,
+        lastOutcome: "aprovado",
+        history: [
+          {
+            quarter: 1,
+            day: 90,
+            ebitdaActual: 58_000,
+            ebitdaTarget: 45_000,
+            ebitdaMet: true,
+            ebitdaStretch: true,
+            ebitdaBonus: 8_100,
+            ebitdaPenalty: 0,
+            satisfactionActual: 74,
+            satisfactionTarget: 60,
+            satisfactionMet: true,
+            satisfactionBonus: 4_500,
+            satisfactionPenalty: 0,
+            netCashAdjustment: 12_600,
+            reputationDelta: 3,
+            moraleDelta: 5,
+            outcome: "aprovado",
+          },
+        ],
+      },
+    });
+
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Abrir Conselho" }));
+
+    expect(
+      screen.getByRole("heading", { name: "Metas trimestrais, bônus e penalidades" }),
+    ).toBeInTheDocument();
+    const goals = screen.getByTestId("board-quarterly-goals");
+    expect(goals).toHaveTextContent("Meta 1 · EBITDA trimestral");
+    expect(goals).toHaveTextContent("Meta 2 · Satisfação dos clientes (CSAT)");
+    expect(goals).toHaveTextContent("Bônus automático (atingir 100%)");
+    expect(goals).toHaveTextContent("Penalidade automática (abaixo da meta)");
+
+    // Verifica histórico de fechamento liquidado do T1
+    expect(screen.getByText("T1 (Dia 90)")).toBeInTheDocument();
+    expect(screen.getByText("74 / 60")).toBeInTheDocument();
+  });
 });

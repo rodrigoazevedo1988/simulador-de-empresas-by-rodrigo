@@ -111,11 +111,32 @@ export function BoardMeetingDialog({ verdict }: { verdict: BoardVerdict | null }
                 </div>
               ))}
             </div>
-            {verdict.bonus > 0 && (
-              <p className="cycle-bonus">
-                <Award size={16} />
-                Bônus aprovado: {cash(verdict.bonus, compactMoney)}
-              </p>
+            {(verdict.bonus > 0 || verdict.penalty > 0) && (
+              <div className="board-dialog-settlement">
+                {verdict.bonus > 0 && (
+                  <p className="cycle-bonus">
+                    <Award size={16} />
+                    Bônus automático: +{cash(verdict.bonus, compactMoney)}
+                  </p>
+                )}
+                {verdict.penalty > 0 && (
+                  <p className="cycle-penalty">
+                    <CircleAlert size={16} />
+                    Penalidade automática: −{cash(verdict.penalty, compactMoney)}
+                  </p>
+                )}
+                <p className="fineprint">
+                  Ajuste líquido no caixa:{" "}
+                  <strong>
+                    {verdict.netCashAdjustment >= 0 ? "+" : "−"}
+                    {cash(Math.abs(verdict.netCashAdjustment), compactMoney)}
+                  </strong>{" "}
+                  · Reputação: {verdict.reputationDelta >= 0 ? "+" : "−"}
+                  {Math.abs(verdict.reputationDelta)} · Moral:{" "}
+                  {verdict.moraleDelta >= 0 ? "+" : "−"}
+                  {Math.abs(verdict.moraleDelta)}
+                </p>
+              </div>
             )}
             {difficulty === "Hardcore" && (
               <p className="fineprint">

@@ -7,6 +7,7 @@ import { createBots, emptyMarketTactics } from "@/engine/bots";
 import type { Branch } from "@/engine/branches";
 import { emptyCapitalState, type CapitalState } from "@/engine/capital";
 import { normalizeChallengeSeed } from "@/engine/challenges";
+import type { BoardQuarterRecord } from "@/engine/boardGoals";
 import type { MonthRecord } from "@/engine/cycles";
 import type { ProductState, RegionResult, TodayEconomy } from "@/engine/economy";
 import type { Loan, MonthStatement, MonthTotals } from "@/engine/finance";
@@ -31,7 +32,7 @@ import type { Speed } from "@/engine/time";
 import { realCompanyById } from "@/config/realCompanies";
 
 export const SAVE_APP_ID = "simulador-de-empresas";
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 
 export type LogEntry = {
   id: number;
@@ -137,6 +138,8 @@ export type BoardState = {
   dismissed: boolean;
   lastMeetingDay: number | null;
   lastOutcome: string | null;
+  /** Histórico de metas trimestrais do Conselho com bônus e penalidades liquidadas. */
+  history: BoardQuarterRecord[];
 };
 
 export type ValuationPoint = { day: number; value: number };
@@ -594,11 +597,32 @@ const goalStateSchema: z.ZodType<GoalState> = z.object({
   initialAnnualRevenue: z.number(),
 });
 
+const boardQuarterRecordSchema: z.ZodType<BoardQuarterRecord> = z.object({
+  quarter: z.number(),
+  day: z.number(),
+  ebitdaActual: z.number(),
+  ebitdaTarget: z.number(),
+  ebitdaMet: z.boolean(),
+  ebitdaStretch: z.boolean(),
+  ebitdaBonus: z.number(),
+  ebitdaPenalty: z.number(),
+  satisfactionActual: z.number(),
+  satisfactionTarget: z.number(),
+  satisfactionMet: z.boolean(),
+  satisfactionBonus: z.number(),
+  satisfactionPenalty: z.number(),
+  netCashAdjustment: z.number(),
+  reputationDelta: z.number(),
+  moraleDelta: z.number(),
+  outcome: z.enum(["aprovado", "cobranca", "advertencia"]),
+});
+
 const boardSchema: z.ZodType<BoardState> = z.object({
   warnings: z.number(),
   dismissed: z.boolean(),
   lastMeetingDay: z.number().nullable(),
   lastOutcome: z.string().nullable(),
+  history: z.array(boardQuarterRecordSchema),
 });
 
 const valuationSchema: z.ZodType<ValuationPoint> = z.object({
@@ -782,7 +806,7 @@ function version3Defaults(state: Record<string, unknown>): Record<string, unknow
       crises: 0,
       wasNegative: false,
     },
-    board: { warnings: 0, dismissed: false, lastMeetingDay: null, lastOutcome: null },
+    board: { warnings: 0, dismissed: false, lastMeetingDay: null, lastOutcome: null, history: [] },
     valuationHistory: [],
   };
 }
@@ -949,6 +973,22 @@ function version10Defaults(state: Record<string, unknown>): Record<string, unkno
   return { taxRegime: defaultTaxRegimeFor(company) };
 }
 
+/** Campos que entraram na versão 11: histórico trimestral de metas do Conselho (EBITDA e Satisfação). */
+function version11Defaults(state: Record<string, unknown>): Record<string, unknown> {
+  const rawBoard = (state["board"] ?? {}) as Record<string, unknown>;
+  const history = Array.isArray(rawBoard["history"]) ? rawBoard["history"] : [];
+  return {
+    board: {
+      warnings: typeof rawBoard["warnings"] === "number" ? rawBoard["warnings"] : 0,
+      dismissed: Boolean(rawBoard["dismissed"]),
+      lastMeetingDay:
+        typeof rawBoard["lastMeetingDay"] === "number" ? rawBoard["lastMeetingDay"] : null,
+      lastOutcome: typeof rawBoard["lastOutcome"] === "string" ? rawBoard["lastOutcome"] : null,
+      history,
+    },
+  };
+}
+
 /**
  * Migra saves de versões anteriores para o formato atual. A versão 1 não tinha equipe,
  * macroeconomia nem eventos; a versão 2 não tinha bots, filiais, fases nem ciclos; a versão 3
@@ -956,7 +996,8 @@ function version10Defaults(state: Record<string, unknown>): Record<string, unkno
  * não tinha traços individuais, seed compartilhável nem ações de mercado/M&A; a versão 6 não tinha
  * unidades acumuladas nem metadados de dia por conquista; a versão 7 não guardava o histórico
  * completo de DREs mensais; a versão 8 não incluía tesouraria, rodadas VC nem IPO na B3; a versão
- * 9 não armazenava o regime tributário ativo da empresa.
+ * 9 não armazenava o regime tributário ativo da empresa; a versão 10 não guardava o histórico
+ * trimestral de metas do Conselho.
  */
 export function migrateSave(raw: unknown): unknown {
   if (!raw || typeof raw !== "object") return raw;
@@ -1010,5 +1051,6 @@ export function migrateSave(raw: unknown): unknown {
   if (save.version < 8) state = { ...state, ...version8Defaults(state) };
   if (save.version < 9) state = { ...state, ...version9Defaults(state) };
   if (save.version < 10) state = { ...state, ...version10Defaults(state) };
+  if (save.version < 11) state = { ...state, ...version11Defaults(state) };
   return { ...save, version: SAVE_VERSION, state };
 }

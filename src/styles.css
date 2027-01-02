@@ -3170,3 +3170,227 @@ html{scroll-behavior:smooth}
   }
 }
 
+/* Conselho Administrativo · Painel de Metas Trimestrais */
+.board-cycle-bar{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.board-cycle-head{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:10px;
+  flex-wrap:wrap;
+}
+.board-cycle-head>div:first-child{
+  display:flex;
+  align-items:baseline;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.board-cycle-head strong{
+  font-size:11px;
+  color:var(--foreground);
+}
+.board-cycle-head span{
+  font-size:9.5px;
+  color:var(--muted-foreground);
+}
+.board-cycle-meta{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  font:9px var(--font-mono);
+  font-variant-numeric:tabular-nums;
+  color:var(--muted-foreground);
+}
+.board-kpi-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:14px;
+}
+.board-kpi-card{
+  display:flex;
+  flex-direction:column;
+  gap:11px;
+}
+.board-kpi-head{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:10px;
+}
+.board-kpi-head h3{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  margin:0;
+  font-size:11.5px;
+  font-weight:700;
+  color:var(--foreground);
+}
+.board-kpi-head p{
+  margin:3px 0 0;
+  font-size:9.5px;
+  color:var(--muted-foreground);
+}
+.board-status-label{
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  font:9px var(--font-mono);
+  font-weight:600;
+  white-space:nowrap;
+  flex-shrink:0;
+}
+.board-status-label.positive{
+  color:var(--positive);
+}
+.board-status-label.negative{
+  color:var(--destructive);
+}
+.board-kpi-hero{
+  display:flex;
+  align-items:baseline;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.board-kpi-hero strong{
+  font:20px var(--font-mono);
+  font-variant-numeric:tabular-nums;
+  font-weight:700;
+}
+.board-kpi-hero span{
+  font:9.5px var(--font-mono);
+  font-variant-numeric:tabular-nums;
+  color:var(--muted-foreground);
+}
+.board-progress-track span.board-fill-ok{
+  background:var(--positive);
+}
+.board-progress-track span.board-fill-risk{
+  background:var(--destructive);
+}
+.board-kpi-foot{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  flex-wrap:wrap;
+  padding-top:8px;
+  border-top:1px solid color-mix(in oklch,var(--border) 60%,transparent);
+}
+.board-settlement-panel{
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+}
+.board-settlement-panel .panel-heading h3{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+}
+.board-pillars-grid{
+  display:grid;
+  grid-template-columns:1.15fr 0.85fr;
+  gap:18px;
+  align-items:start;
+}
+.board-pillars-list{
+  display:flex;
+  flex-direction:column;
+}
+.board-pillars-list>div{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:7px 0;
+  border-bottom:1px solid color-mix(in oklch,var(--border) 50%,transparent);
+  font-size:10px;
+}
+.board-pillars-list>div:last-child{
+  border-bottom:0;
+}
+.board-pillars-list>div span{
+  flex:1;
+  color:var(--muted-foreground);
+}
+.board-pillars-list>div b{
+  font:10px var(--font-mono);
+  font-variant-numeric:tabular-nums;
+  color:var(--foreground);
+}
+.board-pillars-list>div.met svg{
+  color:var(--positive);
+  flex-shrink:0;
+}
+.board-pillars-list>div.missed svg{
+  color:var(--destructive);
+  flex-shrink:0;
+}
+.board-preview-ledger{
+  padding-left:18px;
+  border-left:1px solid color-mix(in oklch,var(--border) 65%,transparent);
+}
+.board-advisors-grid{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:12px;
+  padding-top:12px;
+  border-top:1px solid color-mix(in oklch,var(--border) 65%,transparent);
+}
+.board-advisor-note{
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+}
+.board-advisor-head{
+  display:flex;
+  align-items:baseline;
+  gap:6px;
+  flex-wrap:wrap;
+}
+.board-advisor-head strong{
+  font-size:10px;
+  color:var(--foreground);
+}
+.board-advisor-head span{
+  font:8.5px var(--font-mono);
+  color:var(--muted-foreground);
+}
+.board-advisor-note p{
+  margin:0;
+  font-size:9.5px;
+  line-height:1.45;
+  color:var(--muted-foreground);
+}
+.board-dialog-settlement{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+.cycle-penalty{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  margin:0;
+  font:11px var(--font-mono);
+  font-variant-numeric:tabular-nums;
+  font-weight:700;
+  color:var(--destructive);
+}
+@media(max-width:900px){
+  .board-kpi-grid,
+  .board-pillars-grid,
+  .board-advisors-grid{
+    grid-template-columns:1fr;
+  }
+  .board-preview-ledger{
+    padding-left:0;
+    padding-top:12px;
+    border-left:0;
+    border-top:1px solid color-mix(in oklch,var(--border) 65%,transparent);
+  }
+}
+
+

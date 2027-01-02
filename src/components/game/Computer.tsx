@@ -10,6 +10,7 @@ import {
   ChevronRight,
   CircleAlert,
   CircleDollarSign,
+  ClipboardCheck,
   Coins,
   Crown,
   FileSpreadsheet,
@@ -35,6 +36,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Slider } from "@/components/ui/slider";
+import { BoardWindow } from "./BoardWindow";
 import { CapitalWindow } from "./CapitalWindow";
 import { DreModal } from "./DreModal";
 import { FiscalWindow } from "./FiscalWindow";
@@ -101,6 +103,7 @@ export type WindowId =
   | "mail"
   | "finance"
   | "fiscal"
+  | "board"
   | "capital"
   | "product"
   | "team"
@@ -112,6 +115,7 @@ const navItems: Array<{ id: Exclude<WindowId, "desktop">; label: string; icon: L
   { id: "mail", label: "E-mail", icon: Mail },
   { id: "finance", label: "Finanças", icon: Wallet },
   { id: "fiscal", label: "Fiscal", icon: ReceiptText },
+  { id: "board", label: "Conselho", icon: ClipboardCheck },
   { id: "capital", label: "Capitais", icon: Landmark },
   { id: "product", label: "Produto", icon: Package },
   { id: "team", label: "Equipe", icon: Users },
@@ -125,6 +129,7 @@ const navSubtitles: Record<Exclude<WindowId, "desktop">, string> = {
   mail: "Caixa de entrada",
   finance: "Caixa e DRE",
   fiscal: "Regime e tributos",
+  board: "Metas trimestrais",
   capital: "Tesouraria, VC e B3",
   product: "Preço e operação",
   team: "Pessoas e folha",
@@ -245,6 +250,9 @@ export function Computer({
                 />
               )}
               {activeWindow === "fiscal" && <FiscalWindow state={state} company={company} />}
+              {activeWindow === "board" && (
+                <BoardWindow state={state} company={company} onOpenWindow={openWindow} />
+              )}
               {activeWindow === "capital" && <CapitalWindow state={state} company={company} />}
               {activeWindow === "product" && <ProductWindow state={state} company={company} />}
               {activeWindow === "team" && (
