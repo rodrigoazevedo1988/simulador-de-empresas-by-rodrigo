@@ -38,9 +38,11 @@ import { CapitalWindow } from "./CapitalWindow";
 import { DreModal } from "./DreModal";
 import { LiveLog } from "./LiveLog";
 import { HistoryWindow } from "./HistoryWindow";
+import { MaNewsFeed } from "./MaNewsFeed";
 import { MapWindow } from "./MapWindow";
 import { MarketWindow } from "./MarketWindow";
 import { ProfitabilityMiniChart } from "./ProfitabilityMiniChart";
+import { WhatIfSimulator } from "./WhatIfSimulator";
 import { Metric, WindowFrame } from "./WindowFrame";
 import { percent, quantity } from "./format";
 import {
@@ -140,6 +142,7 @@ export function Computer({
   const state = useGame();
   const [activeWindow, setActiveWindow] = useState<WindowId>("desktop");
   const [selectedMailId, setSelectedMailId] = useState<number | null>(null);
+  const [railTab, setRailTab] = useState<"log" | "ma">("log");
   const company = state.company;
   useEffect(() => {
     if (open) {
@@ -245,7 +248,38 @@ export function Computer({
               {activeWindow === "historia" && <HistoryWindow state={state} />}
             </main>
             <aside className="computer-log">
-              <LiveLog limit={12} />
+              <div className="terminal-rail-tabs" role="tablist" aria-label="Fluxos do terminal">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={railTab === "log"}
+                  className={`terminal-rail-tab ${railTab === "log" ? "active" : ""}`}
+                  onClick={() => setRailTab("log")}
+                >
+                  Log ao vivo
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={railTab === "ma"}
+                  className={`terminal-rail-tab ${railTab === "ma" ? "active" : ""}`}
+                  onClick={() => setRailTab("ma")}
+                >
+                  M&amp;A &amp; Fusões
+                </button>
+              </div>
+              <div className="terminal-rail-body">
+                {railTab === "log" ? (
+                  <LiveLog limit={12} />
+                ) : (
+                  <MaNewsFeed
+                    state={state}
+                    company={company}
+                    variant="rail"
+                    onOpenWindow={openWindow}
+                  />
+                )}
+              </div>
             </aside>
           </div>
           <footer className="computer-taskbar">
@@ -479,6 +513,8 @@ function DesktopHome({
           </div>
         </section>
       </div>
+
+      <MaNewsFeed state={state} company={company} variant="full" onOpenWindow={onOpen} />
 
       {pending > 0 ? (
         <button className="desktop-tip desktop-pending" onClick={() => onOpen("mail")}>
@@ -766,6 +802,7 @@ function FinanceWindow({
           )}
         </section>
       </div>
+      <WhatIfSimulator state={state} company={company} />
       <section className="window-panel loan-panel">
         <div className="panel-heading">
           <div>

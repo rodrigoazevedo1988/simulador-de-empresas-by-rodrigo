@@ -261,7 +261,7 @@ export function ProfitabilityMiniChart({
               <strong className={latest.ebitda < 0 ? "negative" : "positive"}>
                 {formatMoney(latest.ebitda)}
               </strong>
-              {summary.ebitdaDelta?.pct !== null && summary.ebitdaDelta !== undefined && (
+              {summary.ebitdaDelta !== null && summary.ebitdaDelta.pct !== null && (
                 <small
                   className={
                     summary.ebitdaDelta.abs > 0

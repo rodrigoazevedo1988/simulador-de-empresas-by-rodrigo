@@ -389,4 +389,77 @@ describe("Computador da mesa", () => {
     fireEvent.click(screen.getByRole("button", { name: "Detalhar DRE" }));
     expect(screen.getByText("DRE — Empresa da tela")).toBeInTheDocument();
   });
+
+  it("terminal: exibe seção de notícias de M&A e fusões em tempo real com filtros, atualização e aba lateral", () => {
+    const state = useGame.getState();
+    const firstBot = state.bots[0];
+    if (firstBot) {
+      useGame.setState({
+        day: 18,
+        bots: state.bots.map((b, idx) =>
+          idx === 0 ? { ...b, active: false, exitedDay: 18, acquiredByPlayer: true } : b,
+        ),
+      });
+    }
+
+    open();
+
+    const section = screen.getByTestId("ma-news-section");
+    expect(section).toBeInTheDocument();
+    expect(section).toHaveTextContent("Radar de M&A e fusões");
+    expect(section).toHaveTextContent("Tempo real");
+    if (firstBot) {
+      expect(section).toHaveTextContent(
+        `Empresa da tela conclui aquisição da rival ${firstBot.name}`,
+      );
+    }
+
+    // Filtra para Seu setor e depois para Fusões
+    fireEvent.click(screen.getByRole("tab", { name: "Seu setor" }));
+    expect(screen.getByRole("tab", { name: "Seu setor" })).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Todas" }));
+    fireEvent.click(screen.getByRole("button", { name: "Atualizar radar" }));
+    expect(section).toBeInTheDocument();
+
+    // Alterna a coluna lateral do terminal para o radar de M&A & Fusões
+    fireEvent.click(screen.getByRole("tab", { name: "M&A & Fusões" }));
+    expect(screen.getByTestId("ma-news-rail")).toBeInTheDocument();
+
+    // Abre Mercado pelo atalho do radar
+    fireEvent.click(screen.getByRole("button", { name: "Mercado e M&A" }));
+    expect(screen.getByText("O mercado está se movendo.")).toBeInTheDocument();
+  });
+
+  it("finanças: simulador What-If testa cortes de custos e aumento de preço na margem líquida e aplica preço direto", () => {
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Abrir Finanças" }));
+
+    const panel = screen.getByTestId("what-if-simulator");
+    expect(panel).toBeInTheDocument();
+    expect(panel).toHaveTextContent("Simulador What-If · Margem líquida");
+
+    const initialPrice = useGame.getState().product.price;
+
+    // Ativa preset Corte de custos e valida decomposição de margem
+    fireEvent.click(screen.getByRole("button", { name: "Corte de custos" }));
+    expect(panel).toHaveTextContent("−10%");
+    expect(panel).toHaveTextContent("−15%");
+    expect(panel).toHaveTextContent("Cenário favorável:");
+
+    // Ativa preset Reajuste +10% e aplica o preço simulado diretamente na operação
+    fireEvent.click(screen.getByRole("button", { name: "Reajuste +10%" }));
+    const applyBtn = screen.getByRole("button", { name: /Aplicar preço de R\$/ });
+    fireEvent.click(applyBtn);
+
+    expect(useGame.getState().product.price).toBeGreaterThan(initialPrice);
+    expect(panel).toHaveTextContent(/Preço atualizado para R\$/);
+
+    // Ativa Choque de margem e depois restaura o cenário base
+    fireEvent.click(screen.getByRole("button", { name: "Choque de margem" }));
+    const resetBtn = screen.getByRole("button", { name: "Restaurar base" });
+    expect(resetBtn).not.toBeDisabled();
+    fireEvent.click(resetBtn);
+    expect(resetBtn).toBeDisabled();
+  });
 });
