@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import * as sound from "@/audio/sound";
 import { defaultCompany } from "@/config/game";
 import { spawnEvent } from "@/engine/events";
 import { useGame } from "@/store/game";
@@ -134,5 +135,47 @@ describe("Tela do escritório", () => {
     fireEvent.keyDown(window, { key: floorKey });
     expect(screen.getByTestId("sector-panel")).toHaveTextContent("Em férias (5d)");
     expect(screen.getByTestId("person-vacation-badge")).toHaveTextContent("FÉRIAS · 5d");
+  });
+
+  it("dispara efeitos sonoros sutis em vendas, alertas críticos de crise e respeita o botão de som", () => {
+    sound.resetSoundEngine();
+    const playSpy = vi.spyOn(sound, "playSound");
+    render(<Game onHome={() => {}} />);
+
+    // Sucesso em venda comum -> "sale"
+    act(() => {
+      const prev = useGame.getState().today;
+      useGame.setState({
+        today: { ...prev, sales: prev.sales + 3, revenue: prev.revenue + 900 },
+      });
+    });
+    expect(playSpy).toHaveBeenCalledWith("sale");
+
+    // Venda expressiva -> "cashRegister"
+    act(() => {
+      const prev = useGame.getState().today;
+      useGame.setState({
+        today: { ...prev, sales: prev.sales + 40, revenue: prev.revenue + 18_000 },
+      });
+    });
+    expect(playSpy).toHaveBeenCalledWith("cashRegister");
+
+    // Entrada em crise crítica (caixa negativo) -> "crisis"
+    act(() => {
+      useGame.setState({ cash: -5000 });
+    });
+    expect(playSpy).toHaveBeenCalledWith("crisis");
+
+    // Botão de som no cabeçalho alterna entre ligado e desligado
+    const muteBtn = screen.getByRole("button", { name: "Desligar o som" });
+    expect(muteBtn).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(muteBtn);
+    expect(sound.soundEnabled()).toBe(false);
+    expect(screen.getByRole("button", { name: "Ligar o som" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+
+    playSpy.mockRestore();
   });
 });

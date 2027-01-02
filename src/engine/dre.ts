@@ -354,6 +354,96 @@ export function aggregateQuarters(
   return quarters.sort((a, b) => (a.year !== b.year ? a.year - b.year : a.quarter - b.quarter));
 }
 
+export type ProfitabilityGranularity = "monthly" | "quarterly";
+
+export type ProfitabilityPoint = {
+  id: string;
+  label: string;
+  fullLabel: string;
+  revenue: number;
+  ebitda: number;
+  ebitdaMarginPct: number;
+  netResult: number;
+  netMarginPct: number;
+  isEstimate: boolean;
+};
+
+export type ProfitabilitySummary = {
+  latest: ProfitabilityPoint | null;
+  previous: ProfitabilityPoint | null;
+  ebitdaDelta: DeltaValue | null;
+  netMarginDeltaPp: number | null;
+};
+
+const roundPct = (ratio: number) => Math.round(ratio * 1000) / 10;
+
+/** Constrói a série cronológica de EBITDA e margem líquida (mensal ou trimestral) para gráficos financeiros. */
+export function buildProfitabilitySeries(
+  closedStatements: MonthStatement[],
+  currentProjection: DrePeriod | null,
+  granularity: ProfitabilityGranularity = "monthly",
+  maxPoints = 6,
+): ProfitabilityPoint[] {
+  const safeLimit = Math.max(1, maxPoints);
+  if (granularity === "quarterly") {
+    const quarters = aggregateQuarters(closedStatements, currentProjection);
+    return quarters.slice(-safeLimit).map((q) => {
+      const statusNote = q.isComplete
+        ? "Trimestre fechado"
+        : `${q.closedCount}/3 ${q.closedCount === 1 ? "mês fechado" : "meses fechados"}${q.includesEstimate ? " + projeção" : ""}`;
+      return {
+        id: q.key,
+        label: q.includesEstimate ? `${q.label}*` : q.label,
+        fullLabel: `${q.label} · ${statusNote}`,
+        revenue: q.revenue,
+        ebitda: q.ebit,
+        ebitdaMarginPct: roundPct(q.ebitMargin),
+        netResult: q.netResult,
+        netMarginPct: roundPct(q.netMargin),
+        isEstimate: q.includesEstimate,
+      };
+    });
+  }
+
+  const closedPeriods = normalizeStatements(closedStatements).map((statement) =>
+    statementToDrePeriod(statement),
+  );
+  const closedMonths = new Set(closedPeriods.map((period) => period.month));
+  const combined: DrePeriod[] = [...closedPeriods];
+  if (currentProjection && !closedMonths.has(currentProjection.month)) {
+    combined.push(currentProjection);
+  }
+
+  return combined.slice(-safeLimit).map((period) => ({
+    id: period.id,
+    label: period.isEstimate ? `${statementCalendar(period.month).shortLabel}*` : period.shortLabel,
+    fullLabel: period.longLabel,
+    revenue: period.revenue,
+    ebitda: period.ebit,
+    ebitdaMarginPct: roundPct(period.ebitMargin),
+    netResult: period.netResult,
+    netMarginPct: roundPct(period.netMargin),
+    isEstimate: period.isEstimate,
+  }));
+}
+
+/** Resume o último ponto de rentabilidade e sua variação frente ao período anterior. */
+export function profitabilitySummary(points: ProfitabilityPoint[]): ProfitabilitySummary {
+  if (points.length === 0) {
+    return { latest: null, previous: null, ebitdaDelta: null, netMarginDeltaPp: null };
+  }
+  const latest = points[points.length - 1]!;
+  const previous = points.length >= 2 ? points[points.length - 2]! : null;
+  return {
+    latest,
+    previous,
+    ebitdaDelta: previous ? computeDelta(latest.ebitda, previous.ebitda) : null,
+    netMarginDeltaPp: previous
+      ? Math.round((latest.netMarginPct - previous.netMarginPct) * 10) / 10
+      : null,
+  };
+}
+
 export type DreAllocationSegment = {
   id: "variableCosts" | "payroll" | "structure" | "taxes" | "interest" | "netProfit";
   label: string;

@@ -52,11 +52,12 @@ import { syncLiveMarket } from "@/lib/liveMarketClient";
 import { alertLevel, isOver, useGame } from "@/store/game";
 import { clock, gameDate, START, END, type Speed } from "@/engine/time";
 import { money, sectors } from "@/config/game";
+import { eventById } from "@/config/events";
 import { campaignById } from "@/config/marketing";
 import { realCompanyById } from "@/config/realCompanies";
 import { areaByFloor, areaIds, type AreaId } from "@/config/team";
 import { economyFor } from "@/engine/economy";
-import { pendingDecisions } from "@/engine/events";
+import { isCrisisEvent, pendingDecisions } from "@/engine/events";
 import { activeCampaigns } from "@/engine/marketing";
 import { sectorMetricsFor, totalPeople } from "@/engine/people";
 import { phaseInfo } from "@/engine/phases";
@@ -116,36 +117,60 @@ export function Game({ onHome }: { onHome: () => void }) {
   const resolveMoment = useGame((s) => s.resolveMoment);
   const mailCount = useGame((s) => s.emails.length);
   const achievementCount = useGame((s) => s.achievements.length);
+  const insolvencyLevel = useGame((s) => s.insolvency.level);
+  const pendingCrisisCount = useGame(
+    (s) =>
+      s.events.filter(
+        (event) => event.status === "pendente" && isCrisisEvent(eventById(event.eventId)),
+      ).length,
+  );
+  const isRealScale = Boolean(company?.realCompanyId);
   const heard = useRef({
     sales,
     revenue: todayRevenue,
     mail: mailCount,
     achievements: achievementCount,
     level,
+    insolvencyLevel,
+    pendingCrisisCount,
     summary,
   });
   useEffect(() => {
     if (sales > heard.current.sales) {
       const deltaRev = todayRevenue - heard.current.revenue;
-      const bigDeal = deltaRev >= 12_000;
+      const bigDeal = deltaRev >= (isRealScale ? 250_000 : 12_000);
       playSound(bigDeal ? "cashRegister" : "sale");
     }
     heard.current.sales = sales;
     heard.current.revenue = todayRevenue;
-  }, [sales, todayRevenue]);
+  }, [sales, todayRevenue, isRealScale]);
   useEffect(() => {
-    if (mailCount > heard.current.mail) playSound("mail");
+    const newCrisisEvent = pendingCrisisCount > heard.current.pendingCrisisCount;
+    const escalatedInsolvency =
+      insolvencyLevel !== heard.current.insolvencyLevel &&
+      (insolvencyLevel === "recuperacao" || insolvencyLevel === "falencia");
+    const enteredCrisis = level !== heard.current.level && level === "crise";
+    const enteredAlert = level !== heard.current.level && level === "alerta";
+
+    if (newCrisisEvent || escalatedInsolvency || enteredCrisis) {
+      playSound("crisis");
+    } else if (enteredAlert) {
+      playSound("alert");
+    }
+
+    if (mailCount > heard.current.mail && !newCrisisEvent) {
+      playSound("mail");
+    }
+
+    heard.current.pendingCrisisCount = pendingCrisisCount;
+    heard.current.insolvencyLevel = insolvencyLevel;
+    heard.current.level = level;
     heard.current.mail = mailCount;
-  }, [mailCount]);
+  }, [level, insolvencyLevel, pendingCrisisCount, mailCount]);
   useEffect(() => {
     if (achievementCount > heard.current.achievements) playSound("achievement");
     heard.current.achievements = achievementCount;
   }, [achievementCount]);
-  useEffect(() => {
-    if (level !== heard.current.level && level !== "calmo")
-      playSound(level === "crise" ? "crisis" : "alert");
-    heard.current.level = level;
-  }, [level]);
   useEffect(() => {
     if (summary && !heard.current.summary) playSound("day");
     heard.current.summary = summary;
@@ -303,8 +328,9 @@ export function Game({ onHome }: { onHome: () => void }) {
     }
   };
   const toggleSound = () => {
-    setSoundEnabled(!soundOn);
-    playSound("click");
+    const nextEnabled = !soundOn;
+    setSoundEnabled(nextEnabled);
+    if (nextEnabled) playSound("click");
   };
   const commands: PaletteCommand[] = [
     {
@@ -504,6 +530,7 @@ export function Game({ onHome }: { onHome: () => void }) {
             aria-label={soundOn ? "Desligar o som" : "Ligar o som"}
             aria-pressed={soundOn}
             title={soundOn ? "Som ligado" : "Som desligado"}
+            data-sound="none"
             onClick={toggleSound}
           >
             {soundOn ? <Volume2 size={20} /> : <VolumeX size={20} />}

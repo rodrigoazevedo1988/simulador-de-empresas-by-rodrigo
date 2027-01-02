@@ -274,4 +274,119 @@ describe("Computador da mesa", () => {
     fireEvent.click(screen.getByRole("button", { name: "Equipe" }));
     expect(screen.getByText(/Em férias \(10d\)/)).toBeInTheDocument();
   });
+
+  it("finanças: exibe mini gráfico interativo de margem líquida e EBITDA com alternância mensal/trimestral e séries", () => {
+    useGame.setState({
+      day: 125,
+      statements: [
+        {
+          month: 1,
+          revenue: 50000,
+          variableCosts: 15000,
+          grossProfit: 35000,
+          payroll: 10000,
+          rent: 2500,
+          utilities: 1000,
+          overhead: 0,
+          taxes: 6000,
+          interest: 400,
+          principal: 1000,
+          netResult: 15100,
+          cashAfter: 64100,
+        },
+        {
+          month: 2,
+          revenue: 60000,
+          variableCosts: 18000,
+          grossProfit: 42000,
+          payroll: 10000,
+          rent: 2500,
+          utilities: 1000,
+          overhead: 0,
+          taxes: 7200,
+          interest: 380,
+          principal: 1000,
+          netResult: 20920,
+          cashAfter: 84020,
+        },
+        {
+          month: 3,
+          revenue: 70000,
+          variableCosts: 20000,
+          grossProfit: 50000,
+          payroll: 11000,
+          rent: 2500,
+          utilities: 1000,
+          overhead: 0,
+          taxes: 8400,
+          interest: 360,
+          principal: 1000,
+          netResult: 26740,
+          cashAfter: 109760,
+        },
+        {
+          month: 4,
+          revenue: 82000,
+          variableCosts: 23000,
+          grossProfit: 59000,
+          payroll: 12000,
+          rent: 2500,
+          utilities: 1000,
+          overhead: 0,
+          taxes: 9840,
+          interest: 340,
+          principal: 1000,
+          netResult: 33320,
+          cashAfter: 142080,
+        },
+      ],
+      lastStatement: {
+        month: 4,
+        revenue: 82000,
+        variableCosts: 23000,
+        grossProfit: 59000,
+        payroll: 12000,
+        rent: 2500,
+        utilities: 1000,
+        overhead: 0,
+        taxes: 9840,
+        interest: 340,
+        principal: 1000,
+        netResult: 33320,
+        cashAfter: 142080,
+      },
+    });
+
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Abrir Finanças" }));
+
+    const chartSection = screen.getByTestId("profitability-mini-chart");
+    expect(chartSection).toBeInTheDocument();
+    expect(chartSection).toHaveTextContent("Margem líquida e EBITDA");
+    expect(chartSection).toHaveTextContent("4 meses fechados");
+    expect(chartSection).toHaveTextContent("Série mensal");
+
+    const ebitdaToggle = screen.getByRole("button", { name: "EBITDA" });
+    const marginToggle = screen.getByRole("button", { name: "Margem líquida" });
+    expect(ebitdaToggle).toHaveAttribute("aria-pressed", "true");
+    expect(marginToggle).toHaveAttribute("aria-pressed", "true");
+
+    // Desabilita EBITDA mantendo Margem líquida ativa
+    fireEvent.click(ebitdaToggle);
+    expect(ebitdaToggle).toHaveAttribute("aria-pressed", "false");
+    expect(marginToggle).toHaveAttribute("aria-pressed", "true");
+
+    // Tentar desabilitar a única série ativa restaura ambas
+    fireEvent.click(marginToggle);
+    expect(ebitdaToggle).toHaveAttribute("aria-pressed", "true");
+    expect(marginToggle).toHaveAttribute("aria-pressed", "true");
+
+    // Alterna para visão trimestral
+    fireEvent.click(screen.getByRole("tab", { name: "Trimestral" }));
+    expect(chartSection).toHaveTextContent("Série trimestral");
+
+    // Abre modal de DRE pelo atalho do gráfico
+    fireEvent.click(screen.getByRole("button", { name: "Detalhar DRE" }));
+    expect(screen.getByText("DRE — Empresa da tela")).toBeInTheDocument();
+  });
 });

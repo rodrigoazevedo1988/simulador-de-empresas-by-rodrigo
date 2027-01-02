@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { installButtonClickSound } from "@/audio/sound";
 import { hydrateAutosave, installAutosave } from "@/store/autosave";
 
 function NotFoundComponent() {
@@ -135,7 +136,12 @@ function RootComponent() {
   // O autosave só é lido depois da montagem para o primeiro render coincidir com o do servidor.
   useEffect(() => {
     hydrateAutosave();
-    return installAutosave();
+    const stopAutosave = installAutosave();
+    const stopClickSound = installButtonClickSound();
+    return () => {
+      stopAutosave();
+      stopClickSound();
+    };
   }, []);
 
   return (

@@ -2018,3 +2018,249 @@ html{scroll-behavior:smooth}
   .dividend-options{grid-template-columns:1fr}
   .capital-custom-form{flex-direction:column;align-items:stretch}
 }
+
+/* Mini gráfico interativo de Margem Líquida e EBITDA (Recharts) */
+.profitability-panel{
+  margin-bottom:12px;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+.prof-header{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+}
+.prof-title-block h3{
+  font-size:12px;
+  font-weight:700;
+  color:var(--foreground);
+  margin:0;
+}
+.prof-meta{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:6px;
+  margin-top:4px;
+  font:9px var(--font-mono);
+  color:var(--muted-foreground);
+  font-variant-numeric:tabular-nums;
+}
+.prof-controls{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.prof-series-toggles{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+}
+.prof-toggle-btn{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:5px 9px;
+  border:1px solid var(--border);
+  border-radius:5px;
+  background:var(--background);
+  color:var(--muted-foreground);
+  font-size:9.5px;
+  font-weight:600;
+  white-space:nowrap;
+  flex-shrink:0;
+}
+.prof-toggle-btn:hover{
+  border-color:var(--primary);
+  color:var(--foreground);
+}
+.prof-toggle-btn.active{
+  background:var(--secondary);
+  border-color:color-mix(in oklch,var(--primary) 55%,var(--border));
+  color:var(--foreground);
+}
+.prof-swatch{
+  display:inline-block;
+  width:8px;
+  height:8px;
+  border-radius:2px;
+  flex-shrink:0;
+}
+.prof-swatch-ebitda{
+  background:#d6b26e;
+}
+.prof-swatch-margin{
+  background:#58b88a;
+  border-radius:50%;
+}
+.prof-segmented{
+  display:inline-flex;
+  padding:2px;
+  background:var(--background);
+  border:1px solid var(--border);
+  border-radius:6px;
+  gap:2px;
+}
+.prof-seg-btn{
+  padding:4px 10px;
+  border-radius:4px;
+  font-size:9.5px;
+  font-weight:600;
+  color:var(--muted-foreground);
+  white-space:nowrap;
+  flex-shrink:0;
+}
+.prof-seg-btn:hover{
+  color:var(--foreground);
+}
+.prof-seg-btn.active{
+  background:var(--accent);
+  color:var(--primary);
+}
+.prof-kpi-strip{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr)) auto;
+  gap:14px;
+  align-items:center;
+  padding:10px 0;
+  border-top:1px solid color-mix(in oklch,var(--border) 65%,transparent);
+  border-bottom:1px solid color-mix(in oklch,var(--border) 65%,transparent);
+}
+.prof-kpi{
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+  min-width:0;
+}
+.prof-kpi-label{
+  font:8.5px var(--font-mono);
+  color:var(--muted-foreground);
+  letter-spacing:.3px;
+}
+.prof-kpi-value-row{
+  display:flex;
+  align-items:baseline;
+  gap:7px;
+  flex-wrap:wrap;
+}
+.prof-kpi-value-row strong{
+  font:13.5px var(--font-mono);
+  font-variant-numeric:tabular-nums;
+  font-weight:700;
+  color:var(--foreground);
+}
+.prof-kpi-value-row strong.positive{
+  color:var(--positive);
+}
+.prof-kpi-value-row strong.negative{
+  color:var(--destructive);
+}
+.prof-kpi-value-row small{
+  font:8.5px var(--font-mono);
+  font-variant-numeric:tabular-nums;
+  color:var(--muted-foreground);
+}
+.prof-kpi-value-row small.positive{
+  color:var(--positive);
+}
+.prof-kpi-value-row small.negative{
+  color:var(--destructive);
+}
+.prof-kpi-action{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+}
+.prof-chart-box{
+  width:100%;
+  min-height:172px;
+  padding:4px 0 0;
+}
+.prof-tooltip{
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:7px;
+  padding:10px 12px;
+  box-shadow:0 10px 28px rgba(0,0,0,.45);
+  min-width:210px;
+}
+.prof-tooltip-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin-bottom:8px;
+  padding-bottom:6px;
+  border-bottom:1px solid color-mix(in oklch,var(--border) 65%,transparent);
+}
+.prof-tooltip-head strong{
+  font-size:10.5px;
+  font-weight:700;
+  color:var(--foreground);
+}
+.prof-tooltip-note{
+  font:8px var(--font-mono);
+  color:var(--primary);
+}
+.prof-tooltip-rows{
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  font-size:9.5px;
+}
+.prof-tooltip-rows>div{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
+.prof-tooltip-rows span{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  color:var(--muted-foreground);
+}
+.prof-tooltip-rows b{
+  font:10px var(--font-mono);
+  font-variant-numeric:tabular-nums;
+  color:var(--foreground);
+}
+.prof-tooltip-rows b.positive{
+  color:var(--positive);
+}
+.prof-tooltip-rows b.negative{
+  color:var(--destructive);
+}
+.prof-tooltip-divider{
+  padding-top:5px;
+  margin-top:2px;
+  border-top:1px solid color-mix(in oklch,var(--border) 55%,transparent);
+}
+.prof-footer{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+  font-size:9px;
+  color:var(--muted-foreground);
+  line-height:1.45;
+}
+.prof-footer-note{
+  font-family:var(--font-mono);
+  font-size:8.5px;
+  color:var(--primary);
+}
+@media(max-width:760px){
+  .prof-kpi-strip{
+    grid-template-columns:1fr 1fr;
+  }
+  .prof-kpi-action{
+    grid-column:1 / -1;
+    justify-content:flex-start;
+  }
+}

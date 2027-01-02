@@ -3,8 +3,10 @@ import { defaultCompany } from "@/config/game";
 import {
   aggregateQuarters,
   buildDreCsv,
+  buildProfitabilitySeries,
   computeDelta,
   dreAllocation,
+  profitabilitySummary,
   statementCalendar,
   statementToDrePeriod,
 } from "./dre";
@@ -198,5 +200,38 @@ describe("Motor de DRE mensal e comparativo trimestral", () => {
     expect(migrated.save.state.statements.some((s) => s.month === state.lastStatement?.month)).toBe(
       true,
     );
+  });
+
+  it("gera série mensal e trimestral de EBITDA e margem líquida com resumo de variação", () => {
+    const closed = [
+      makeStatement(1, 60000, 9000),
+      makeStatement(2, 70000, 12600),
+      makeStatement(3, 80000, 16000),
+      makeStatement(4, 100000, 24000),
+    ];
+    const proj = statementToDrePeriod(makeStatement(5, 110000, 28600), {
+      isEstimate: true,
+      daysElapsed: 12,
+    });
+
+    const monthly = buildProfitabilitySeries(closed, proj, "monthly", 6);
+    expect(monthly).toHaveLength(5);
+    expect(monthly[0]?.label).toBe("Jan/26");
+    expect(monthly[4]?.label).toBe("Mai/26*");
+    expect(monthly[4]?.isEstimate).toBe(true);
+    expect(monthly[4]?.netMarginPct).toBeCloseTo(26, 1);
+
+    const summary = profitabilitySummary(monthly);
+    expect(summary.latest?.id).toBe("est-5");
+    expect(summary.previous?.id).toBe("m-4");
+    expect(summary.netMarginDeltaPp).toBeCloseTo(2, 1);
+    expect(summary.ebitdaDelta?.abs).toBeGreaterThan(0);
+
+    const quarterly = buildProfitabilitySeries(closed, proj, "quarterly", 6);
+    expect(quarterly).toHaveLength(2);
+    expect(quarterly[0]?.label).toBe("T1 2026");
+    expect(quarterly[0]?.isEstimate).toBe(false);
+    expect(quarterly[1]?.label).toBe("T2 2026*");
+    expect(quarterly[1]?.isEstimate).toBe(true);
   });
 });

@@ -40,6 +40,7 @@ import { LiveLog } from "./LiveLog";
 import { HistoryWindow } from "./HistoryWindow";
 import { MapWindow } from "./MapWindow";
 import { MarketWindow } from "./MarketWindow";
+import { ProfitabilityMiniChart } from "./ProfitabilityMiniChart";
 import { Metric, WindowFrame } from "./WindowFrame";
 import { percent, quantity } from "./format";
 import {
@@ -617,6 +618,7 @@ function FinanceWindow({
           detail="Lucro anualizado - dívida"
         />
       </div>
+      <ProfitabilityMiniChart state={state} company={company} onOpenDre={() => setDreOpen(true)} />
       <div className="finance-grid">
         <section className="window-panel">
           <div className="panel-heading">
