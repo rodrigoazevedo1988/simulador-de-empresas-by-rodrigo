@@ -26,11 +26,12 @@ import {
   type TeamState,
 } from "@/engine/people";
 import { phaseFor, type PhaseId } from "@/engine/phases";
+import { defaultTaxRegimeFor, type TaxRegimeId } from "@/engine/taxRegime";
 import type { Speed } from "@/engine/time";
 import { realCompanyById } from "@/config/realCompanies";
 
 export const SAVE_APP_ID = "simulador-de-empresas";
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 
 export type LogEntry = {
   id: number;
@@ -211,6 +212,8 @@ export type GameData = {
   marketTactics: MarketTacticsState;
   /** Mercado de capitais: tesouraria Selic, rodadas de VC e IPO na B3. */
   capital: CapitalState;
+  /** Regime tributário ativo da empresa (Simples Nacional ou Lucro Presumido). */
+  taxRegime: TaxRegimeId;
 };
 
 // Cada schema é anotado com o tipo do motor: se um campo novo entrar no estado e não no
@@ -700,6 +703,7 @@ const gameDataObject = z.object({
   seed: z.number(),
   marketTactics: marketTacticsSchema,
   capital: capitalSchema,
+  taxRegime: z.enum(["simples", "presumido"]),
 });
 
 export const gameDataSchema: z.ZodType<GameData> = gameDataObject;
@@ -936,13 +940,23 @@ function version9Defaults(state: Record<string, unknown>): Record<string, unknow
   return { capital: emptyCapitalState() };
 }
 
+/** Campos que entraram na versão 10: regime tributário ativo (Simples Nacional vs. Lucro Presumido). */
+function version10Defaults(state: Record<string, unknown>): Record<string, unknown> {
+  if (state["taxRegime"] === "simples" || state["taxRegime"] === "presumido") {
+    return { taxRegime: state["taxRegime"] };
+  }
+  const company = (state["company"] ?? null) as Company | null;
+  return { taxRegime: defaultTaxRegimeFor(company) };
+}
+
 /**
  * Migra saves de versões anteriores para o formato atual. A versão 1 não tinha equipe,
  * macroeconomia nem eventos; a versão 2 não tinha bots, filiais, fases nem ciclos; a versão 3
  * não tinha insolvência nem metas; a versão 4 não tinha fichas individuais por setor; a versão 5
  * não tinha traços individuais, seed compartilhável nem ações de mercado/M&A; a versão 6 não tinha
  * unidades acumuladas nem metadados de dia por conquista; a versão 7 não guardava o histórico
- * completo de DREs mensais; a versão 8 não incluía tesouraria, rodadas VC nem IPO na B3.
+ * completo de DREs mensais; a versão 8 não incluía tesouraria, rodadas VC nem IPO na B3; a versão
+ * 9 não armazenava o regime tributário ativo da empresa.
  */
 export function migrateSave(raw: unknown): unknown {
   if (!raw || typeof raw !== "object") return raw;
@@ -995,5 +1009,6 @@ export function migrateSave(raw: unknown): unknown {
   if (save.version < 7) state = { ...state, ...version7Defaults(state) };
   if (save.version < 8) state = { ...state, ...version8Defaults(state) };
   if (save.version < 9) state = { ...state, ...version9Defaults(state) };
+  if (save.version < 10) state = { ...state, ...version10Defaults(state) };
   return { ...save, version: SAVE_VERSION, state };
 }

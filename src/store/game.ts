@@ -104,6 +104,7 @@ import {
   initialLoans,
   loanOptionsFor,
   makeLoan,
+  payrollFor,
   projectedMonthEnd,
   type MonthStatement,
 } from "@/engine/finance";
@@ -171,6 +172,13 @@ import {
   type PhaseId,
 } from "@/engine/phases";
 import { rngNext, rngSeed } from "@/engine/rng";
+import {
+  defaultTaxRegimeFor,
+  regimeLabel,
+  SIMPLES_ANNUAL_CAP,
+  taxRegimeMultiplier,
+  type TaxRegimeId,
+} from "@/engine/taxRegime";
 import { DAYS_PER_MONTH, END, START, monthIndexOf, tick, type Speed } from "@/engine/time";
 import { clamp } from "@/engine/util";
 import {
@@ -278,6 +286,7 @@ export type GameState = GameData & {
   launchIpo: (ticker?: string) => void;
   setDividendPolicy: (policy: DividendPolicy) => void;
   buybackShares: (pct: number) => void;
+  setTaxRegime: (regime: TaxRegimeId) => void;
   closeDialog: (dialog: "week" | "board" | "year" | "phase" | "recovery") => void;
 };
 
@@ -471,10 +480,35 @@ export function goalProgressOf(state: GameData): GoalProgress | null {
   });
 }
 
-function taxMultiplierFor(state: GameData): number {
+/** Fator tributário regional ponderado pela demanda (sede + filiais). */
+export function regionTaxMultiplierFor(state: GameData): number {
   const demand: Record<string, number> = {};
   for (const [id, value] of Object.entries(state.today.byRegion)) demand[id] = value.demand;
   return taxFactor(regionsFor(state), demand);
+}
+
+function taxMultiplierFor(state: GameData): number {
+  const regionFactor = regionTaxMultiplierFor(state);
+  const company = state.company;
+  if (!company) return regionFactor;
+  const recent = state.history.slice(-10);
+  const avgRevenue =
+    recent.length > 0
+      ? recent.reduce((sum, item) => sum + item.revenue, 0) / recent.length
+      : state.today.revenue;
+  const avgVariableCosts =
+    recent.length > 0
+      ? recent.reduce((sum, item) => sum + item.variableCosts, 0) / recent.length
+      : state.today.variableCosts;
+  const regimeFactor = taxRegimeMultiplier({
+    company,
+    activeRegime: state.taxRegime,
+    monthlyRevenue: avgRevenue * DAYS_PER_MONTH,
+    monthlyVariableCosts: avgVariableCosts * DAYS_PER_MONTH,
+    monthlyPayroll: payrollFor(company, state.team, state.macro.index),
+    regionTaxFactor: regionFactor,
+  });
+  return regionFactor * regimeFactor;
 }
 
 /** Caixa projetado para o fechamento do mês. */
@@ -1657,6 +1691,7 @@ export const useGame = create<GameState>((set) => ({
   seed: 4821,
   marketTactics: emptyMarketTactics(),
   capital: emptyCapitalState(),
+  taxRegime: "simples",
   notices: [],
   noticeId: 1,
   moments: [],
@@ -1778,6 +1813,7 @@ export const useGame = create<GameState>((set) => ({
       seed,
       marketTactics: emptyMarketTactics(),
       capital: emptyCapitalState(),
+      taxRegime: defaultTaxRegimeFor(company),
       notices: [],
       noticeId: 1,
       moments: [],
@@ -2912,6 +2948,29 @@ export const useGame = create<GameState>((set) => ({
           `Recompra de ${quote.pct}% de ${nextIpo.ticker}: −${money(quote.cost)}`,
         ),
       );
+    }),
+  setTaxRegime: (regime) =>
+    set((state) => {
+      const company = state.company;
+      if (!company || state.summary || isOver(state) || state.taxRegime === regime) {
+        return state;
+      }
+      if (regime === "simples") {
+        const estimatedAnnual = monthlyRevenue(state) * 12;
+        if (estimatedAnnual > SIMPLES_ANNUAL_CAP) return state;
+      }
+      playSound("click");
+      let next: GameData = {
+        ...state,
+        taxRegime: regime,
+      };
+      next = addTimeline(
+        next,
+        "marco",
+        `Regime tributário: ${regimeLabel(regime)}`,
+        `Enquadramento fiscal ajustado para ${regimeLabel(regime)} com reflexo no próximo fechamento mensal.`,
+      );
+      return pushLog(next, "finance", `Regime tributário alterado para ${regimeLabel(regime)}`);
     }),
   closeDialog: (dialog) =>
     set((state) =>

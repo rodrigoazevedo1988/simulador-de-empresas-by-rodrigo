@@ -2885,3 +2885,288 @@ html{scroll-behavior:smooth}
     grid-template-columns:1fr;
   }
 }
+
+/* Painel Fiscal · Simulador Simples Nacional vs. Lucro Presumido */
+.finance-footer-links{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  flex-wrap:wrap;
+  margin-left:auto;
+}
+.fiscal-sim-panel{
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+}
+.fiscal-head{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+}
+.fiscal-title-block h3{
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  margin:0;
+  font-size:12px;
+  font-weight:700;
+  color:var(--foreground);
+}
+.fiscal-meta{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  flex-wrap:wrap;
+  margin:4px 0 0;
+  font:9px var(--font-mono);
+  font-variant-numeric:tabular-nums;
+  color:var(--muted-foreground);
+}
+.fiscal-head-actions{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.fiscal-segmented{
+  display:inline-flex;
+  align-items:center;
+  padding:2px;
+  border-radius:6px;
+  border:1px solid var(--border);
+  background:var(--background);
+}
+.fiscal-segmented button{
+  padding:4px 9px;
+  border:0;
+  border-radius:4px;
+  background:transparent;
+  color:var(--muted-foreground);
+  font:9px var(--font-mono);
+  white-space:nowrap;
+  flex-shrink:0;
+  cursor:pointer;
+  transition:background .15s,color .15s;
+}
+.fiscal-segmented button:hover{
+  color:var(--foreground);
+}
+.fiscal-segmented button.active{
+  background:var(--card);
+  color:var(--foreground);
+  font-weight:600;
+}
+.fiscal-sim-grid{
+  display:grid;
+  grid-template-columns:minmax(250px,0.92fr) minmax(300px,1.25fr);
+  gap:18px;
+  align-items:start;
+}
+.fiscal-controls-col{
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+}
+.fiscal-switch-box{
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  padding-top:10px;
+  border-top:1px solid color-mix(in oklch,var(--border) 65%,transparent);
+}
+.fiscal-switch-head{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:8px;
+  font-size:10px;
+  font-weight:600;
+  color:var(--foreground);
+}
+.fiscal-switch-head small{
+  font:8.5px var(--font-mono);
+  color:var(--muted-foreground);
+  font-weight:500;
+}
+.fiscal-switch-actions{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px;
+}
+.fiscal-adopt-btn{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  white-space:nowrap;
+  font-size:9.5px;
+  padding:7px 10px;
+}
+.fiscal-adopt-btn.active{
+  border-color:color-mix(in oklch,var(--positive) 45%,var(--border));
+  color:var(--positive);
+}
+.fiscal-chart-col{
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  padding-left:18px;
+  border-left:1px solid color-mix(in oklch,var(--border) 65%,transparent);
+  min-width:0;
+}
+.fiscal-chart-bar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  flex-wrap:wrap;
+}
+.fiscal-chart-legend{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  flex-wrap:wrap;
+  font:9px var(--font-mono);
+  font-variant-numeric:tabular-nums;
+  color:var(--muted-foreground);
+}
+.fiscal-chart-legend span{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+}
+.fiscal-swatch{
+  display:inline-block;
+  width:8px;
+  height:8px;
+  border-radius:2px;
+  flex-shrink:0;
+}
+.fiscal-swatch-simples{
+  background:#58b88a;
+}
+.fiscal-swatch-presumido{
+  background:#d6b26e;
+}
+.fiscal-chart-stage{
+  width:100%;
+  min-height:210px;
+}
+.fiscal-liquidity-note{
+  display:flex;
+  align-items:flex-start;
+  gap:8px;
+  padding:8px 10px;
+  border-radius:6px;
+  border:1px solid color-mix(in oklch,#d6b26e 40%,var(--border));
+  background:var(--background);
+  font-size:9.5px;
+  line-height:1.45;
+  color:var(--muted-foreground);
+}
+.fiscal-liquidity-note svg{
+  color:#d6b26e;
+  flex-shrink:0;
+  margin-top:2px;
+}
+.fiscal-matrix-panel{
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+}
+.fiscal-matrix-panel .panel-heading h3{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+}
+.fiscal-table-wrap{
+  width:100%;
+  overflow-x:auto;
+}
+.fiscal-table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:10px;
+}
+.fiscal-table th{
+  padding:7px 8px;
+  text-align:right;
+  font:8.5px var(--font-mono);
+  color:var(--muted-foreground);
+  font-weight:600;
+  border-bottom:1px solid var(--border);
+  white-space:nowrap;
+}
+.fiscal-table th:first-child{
+  text-align:left;
+  padding-left:0;
+}
+.fiscal-table td{
+  padding:7.5px 8px;
+  text-align:right;
+  font:9.8px var(--font-mono);
+  font-variant-numeric:tabular-nums;
+  color:var(--foreground);
+  border-bottom:1px solid color-mix(in oklch,var(--border) 50%,transparent);
+}
+.fiscal-table td:first-child{
+  text-align:left;
+  padding-left:0;
+  font-family:var(--font-sans);
+  color:var(--muted-foreground);
+}
+.fiscal-table td.positive{
+  color:var(--positive);
+}
+.fiscal-table td.negative{
+  color:var(--destructive);
+}
+.fiscal-table tr.fiscal-table-emphasis td{
+  font-weight:700;
+  border-top:1px solid var(--border);
+  border-bottom:0;
+  padding-top:9px;
+  color:var(--foreground);
+}
+.fiscal-table tr.fiscal-table-emphasis td.positive{
+  color:var(--positive);
+}
+.fiscal-table tr.fiscal-table-emphasis td.negative{
+  color:var(--destructive);
+}
+.fiscal-breakdown-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:18px;
+  padding-top:12px;
+  border-top:1px solid color-mix(in oklch,var(--border) 65%,transparent);
+}
+.fiscal-breakdown-col{
+  min-width:0;
+}
+.fiscal-cadence{
+  font-style:normal;
+  font:8.5px var(--font-mono);
+  color:var(--muted-foreground);
+}
+@media(max-width:920px){
+  .fiscal-sim-grid,
+  .fiscal-breakdown-grid{
+    grid-template-columns:1fr;
+  }
+  .fiscal-chart-col{
+    padding-left:0;
+    padding-top:14px;
+    border-left:0;
+    border-top:1px solid color-mix(in oklch,var(--border) 65%,transparent);
+  }
+}
+@media(max-width:560px){
+  .fiscal-switch-actions{
+    grid-template-columns:1fr;
+  }
+}
+

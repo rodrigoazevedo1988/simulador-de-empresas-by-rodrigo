@@ -20,6 +20,7 @@ import {
   Megaphone,
   Monitor,
   Package,
+  ReceiptText,
   Scale,
   Search,
   SlidersHorizontal,
@@ -36,6 +37,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Slider } from "@/components/ui/slider";
 import { CapitalWindow } from "./CapitalWindow";
 import { DreModal } from "./DreModal";
+import { FiscalWindow } from "./FiscalWindow";
 import { LiveLog } from "./LiveLog";
 import { HistoryWindow } from "./HistoryWindow";
 import { MaNewsFeed } from "./MaNewsFeed";
@@ -91,12 +93,14 @@ import {
   turnoverChance,
   vacationDaysLeft,
 } from "@/engine/people";
+import { regimeLabel } from "@/engine/taxRegime";
 import { clock } from "@/engine/time";
 
 export type WindowId =
   | "desktop"
   | "mail"
   | "finance"
+  | "fiscal"
   | "capital"
   | "product"
   | "team"
@@ -107,6 +111,7 @@ export type WindowId =
 const navItems: Array<{ id: Exclude<WindowId, "desktop">; label: string; icon: LucideIcon }> = [
   { id: "mail", label: "E-mail", icon: Mail },
   { id: "finance", label: "Finanças", icon: Wallet },
+  { id: "fiscal", label: "Fiscal", icon: ReceiptText },
   { id: "capital", label: "Capitais", icon: Landmark },
   { id: "product", label: "Produto", icon: Package },
   { id: "team", label: "Equipe", icon: Users },
@@ -119,6 +124,7 @@ const navItems: Array<{ id: Exclude<WindowId, "desktop">; label: string; icon: L
 const navSubtitles: Record<Exclude<WindowId, "desktop">, string> = {
   mail: "Caixa de entrada",
   finance: "Caixa e DRE",
+  fiscal: "Regime e tributos",
   capital: "Tesouraria, VC e B3",
   product: "Preço e operação",
   team: "Pessoas e folha",
@@ -235,8 +241,10 @@ export function Computer({
                   state={state}
                   company={company}
                   onOpenCapital={() => openWindow("capital")}
+                  onOpenFiscal={() => openWindow("fiscal")}
                 />
               )}
+              {activeWindow === "fiscal" && <FiscalWindow state={state} company={company} />}
               {activeWindow === "capital" && <CapitalWindow state={state} company={company} />}
               {activeWindow === "product" && <ProductWindow state={state} company={company} />}
               {activeWindow === "team" && (
@@ -585,10 +593,12 @@ function FinanceWindow({
   state,
   company,
   onOpenCapital,
+  onOpenFiscal,
 }: {
   state: GameState;
   company: Company;
   onOpenCapital?: () => void;
+  onOpenFiscal?: () => void;
 }) {
   const [dreOpen, setDreOpen] = useState(false);
   const real = realCompanyById(company.realCompanyId);
@@ -859,7 +869,8 @@ function FinanceWindow({
       <div className="equity-note">
         <Building2 size={16} />
         <span>
-          Participação dos sócios: <strong>{state.equity}%</strong> ·{" "}
+          Participação dos sócios: <strong>{state.equity}%</strong> · Regime:{" "}
+          <strong>{regimeLabel(state.taxRegime)}</strong> ·{" "}
           {state.capital.ipo
             ? `Listada na B3 sob ${state.capital.ipo.ticker} (free float ${state.capital.ipo.freeFloatPct}%).`
             : state.capital.rounds.length > 0
@@ -872,12 +883,20 @@ function FinanceWindow({
                     ? "Capital próprio + financiamento bancário."
                     : "Capital integralmente próprio."}
         </span>
-        {onOpenCapital && (
-          <button type="button" className="exec-inline-link" onClick={onOpenCapital}>
-            Mercado de Capitais
-            <ArrowUpRight size={13} aria-hidden="true" />
-          </button>
-        )}
+        <div className="finance-footer-links">
+          {onOpenFiscal && (
+            <button type="button" className="exec-inline-link" onClick={onOpenFiscal}>
+              Painel Fiscal
+              <ArrowUpRight size={13} aria-hidden="true" />
+            </button>
+          )}
+          {onOpenCapital && (
+            <button type="button" className="exec-inline-link" onClick={onOpenCapital}>
+              Mercado de Capitais
+              <ArrowUpRight size={13} aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </div>
       <DreModal open={dreOpen} onClose={() => setDreOpen(false)} state={state} company={company} />
     </WindowFrame>

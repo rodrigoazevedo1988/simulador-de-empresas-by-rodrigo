@@ -462,4 +462,43 @@ describe("Computador da mesa", () => {
     fireEvent.click(resetBtn);
     expect(resetBtn).toBeDisabled();
   });
+
+  it("fiscal: simula Simples Nacional vs Lucro Presumido no fluxo de caixa e permite trocar de regime", () => {
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Abrir Fiscal" }));
+
+    expect(
+      screen.getByRole("heading", { name: "Simples Nacional vs. Lucro Presumido" }),
+    ).toBeInTheDocument();
+    const sim = screen.getByTestId("tax-regime-simulator");
+    expect(sim).toBeInTheDocument();
+    expect(screen.getByTestId("fiscal-cashflow-chart")).toBeInTheDocument();
+
+    // Alterna horizonte para 6 meses e modo do gráfico para Tributos por mês
+    const horizon6 = screen.getByRole("button", { name: "6 meses" });
+    fireEvent.click(horizon6);
+    expect(horizon6).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.getByText(/Comparativo de fluxo de caixa e carga \(6 meses\)/),
+    ).toBeInTheDocument();
+
+    const outflowBtn = screen.getByRole("button", { name: "Tributos por mês" });
+    fireEvent.click(outflowBtn);
+    expect(outflowBtn).toHaveAttribute("aria-pressed", "true");
+
+    // Aplica cenário de expansão e verifica alteração nos controles + restauração
+    fireEvent.click(screen.getByRole("button", { name: "Expansão +60%" }));
+    expect(sim).toHaveTextContent("+60%");
+    const resetBtn = screen.getByRole("button", { name: "Restaurar base" });
+    expect(resetBtn).not.toBeDisabled();
+    fireEvent.click(resetBtn);
+    expect(resetBtn).toBeDisabled();
+
+    // Adota Lucro Presumido diretamente na empresa
+    expect(useGame.getState().taxRegime).toBe("simples");
+    fireEvent.click(screen.getByRole("button", { name: "Adotar Lucro Presumido" }));
+    expect(useGame.getState().taxRegime).toBe("presumido");
+    expect(screen.getByRole("button", { name: "Lucro Presumido (Ativo)" })).toBeDisabled();
+    expect(sim).toHaveTextContent("Regime alterado para Lucro Presumido.");
+  });
 });
